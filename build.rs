@@ -4,8 +4,11 @@
 //!
 //! The resource script is written here and compiled by the toolchain's
 //! own resource compiler — mingw's `windres` for the GNU target, `rc.exe`
-//! for MSVC — so no crate is needed. Without one the build goes on, the
-//! `.exe` with no icon, and says so.
+//! for MSVC — so no crate is needed. Without one a release build stops:
+//! it would ship an `.exe` with no icon and no version details, the tray
+//! without its icon, and said so only in a warning nobody reads
+//! (BUILD-002). `ANIMA_ALLOW_NO_RESOURCES=1` builds it anyway. Any other
+//! build — a check, clippy, the tests — goes on, and says so.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -13,6 +16,7 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=data/anima-engine.ico");
+    println!("cargo:rerun-if-env-changed=ANIMA_ALLOW_NO_RESOURCES");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
@@ -90,8 +94,15 @@ END
                 .then(|| obj.clone())
         })
     };
+    let release = std::env::var("PROFILE").as_deref() == Ok("release");
+    let allowed = std::env::var_os("ANIMA_ALLOW_NO_RESOURCES").is_some_and(|v| v == "1");
     match compiled {
         Some(resource) => println!("cargo:rustc-link-arg-bins={}", resource.display()),
+        None if release && !allowed => panic!(
+            "no resource compiler (mingw-w64's windres, or rc.exe): a release .exe would have \
+             no icon and no version details. Install binutils-mingw-w64-x86-64 (or build from \
+             a Visual Studio prompt), or set ANIMA_ALLOW_NO_RESOURCES=1 to build it anyway."
+        ),
         None => {
             println!("cargo:warning=no resource compiler: the .exe has no icon or version details")
         }

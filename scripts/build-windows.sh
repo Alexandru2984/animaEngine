@@ -24,6 +24,9 @@ die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 TARGET=x86_64-pc-windows-gnu
 command -v x86_64-w64-mingw32-g++ >/dev/null || die "no x86_64-w64-mingw32-g++: apt install g++-mingw-w64-x86-64"
 command -v makensis >/dev/null || die "no makensis: apt install nsis"
+# The icon and version details are compiled in by `build.rs`; it stops a
+# release build without this rather than ship an .exe with neither.
+command -v x86_64-w64-mingw32-windres >/dev/null || die "no x86_64-w64-mingw32-windres: apt install binutils-mingw-w64-x86-64"
 # 22.04's mingw-w64 (GCC 10) cannot link the .exe: libgcc's gthr-win32
 # wants __mingwthr_key_dtor, which its runtime does not give. 24.04's
 # (GCC 13) can. Said here rather than as a page of linker errors.
