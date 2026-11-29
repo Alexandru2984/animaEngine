@@ -1555,6 +1555,97 @@ impl Mp4Walk<'_> {
     }
 }
 
+/// Whether every entry of a WAV's INFO list fits in the file: symphonia
+/// reads each into a buffer of the length it gives, held only to its list
+/// and the RIFF header, whose lengths the file gives too — a 4480-byte WAV
+/// whose header and list said 4 GiB asked for 4 GiB. An entry past the
+/// end of the file fails its read, and the whole file, anyway. Every
+/// `RIFF` … `WAVE` is looked at, as the probe finds one past other bytes;
+/// its chunks are walked as symphonia's `ChunksReader` walks them, up to
+/// the `data` chunk, where the reader stops.
+#[cfg(feature = "audio")]
+fn wav_info_checked(bytes: &[u8]) -> Result<(), String> {
+    let mut from = 0;
+    while let Some(found) = bytes[from..].windows(4).position(|w| w == b"RIFF") {
+        let at = from + found;
+        from = at + 1;
+        let Some(header) = bytes.get(at..at + 12) else {
+            break;
+        };
+        if &header[8..] != b"WAVE" {
+            continue;
+        }
+        let riff_len = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+        for (tag, body, len) in RiffChunks::new(bytes, at + 12, riff_len) {
+            if tag == *b"data" {
+                break;
+            }
+            if tag != *b"LIST" || len < 4 || bytes.get(body..body + 4) != Some(b"INFO") {
+                continue;
+            }
+            for (_, entry, entry_len) in RiffChunks::new(bytes, body + 4, len - 4) {
+                if entry as u64 + u64::from(entry_len) > bytes.len() as u64 {
+                    return Err("WAV INFO list says more than the file holds".into());
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The chunks of a RIFF list as symphonia's `ChunksReader` reads them:
+/// on even offsets, as many as the list's length has room for, each held
+/// to what is left of it — except a length of 0xFFFFFFFF in a list of
+/// that length, which ffmpeg writes when streaming. Each is its tag, where
+/// its body starts and its length; `None` where the reader stops or fails.
+#[cfg(feature = "audio")]
+struct RiffChunks<'a> {
+    bytes: &'a [u8],
+    at: usize,
+    len: u64,
+    consumed: u64,
+}
+
+#[cfg(feature = "audio")]
+impl<'a> RiffChunks<'a> {
+    fn new(bytes: &'a [u8], at: usize, len: u32) -> Self {
+        RiffChunks {
+            bytes,
+            at,
+            len: u64::from(len),
+            consumed: 0,
+        }
+    }
+}
+
+#[cfg(feature = "audio")]
+impl Iterator for RiffChunks<'_> {
+    type Item = ([u8; 4], usize, u32);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        if self.consumed & 1 == 1 {
+            self.at = self.at.checked_add(1)?;
+            self.consumed += 1;
+        }
+        if self.consumed + 8 > self.len {
+            return None;
+        }
+        let header = self.bytes.get(self.at..self.at.checked_add(8)?)?;
+        let tag = [header[0], header[1], header[2], header[3]];
+        let len = u32::from_le_bytes([header[4], header[5], header[6], header[7]]);
+        self.consumed += 8;
+        if self.len - self.consumed < u64::from(len)
+            && !(self.len == u64::from(len) && len == u32::MAX)
+        {
+            return None;
+        }
+        self.consumed = (self.consumed + u64::from(len)).min(u64::from(u32::MAX));
+        let body = self.at + 8;
+        self.at = body.saturating_add(len as usize);
+        Some((tag, body, len))
+    }
+}
+
 /// The Ogg page checksum: CRC-32, polynomial 0x04C11DB7, not reflected,
 /// over the page with its own checksum field taken as zero.
 #[cfg(feature = "audio")]
@@ -1621,6 +1712,7 @@ fn load_sound(root: &std::path::Path, rel: &str) -> Result<Cached, String> {
     id3_frames_checked(&bytes)?;
     ogg_headers_checked(&bytes)?;
     mp4_tables_checked(&bytes)?;
+    wav_info_checked(&bytes)?;
     // The decoders panic on some files rather than return an error: an
     // MP3 whose one frame is a Xing header made rodio size a buffer from
     // zero channels, a divide by zero on the UI thread (BUG-002). Isolated,
@@ -2250,6 +2342,89 @@ mod host_tests {
         // A file of a hundred thousand boxes is no sound.
         let many = [ftyp.clone(), boxed(b"free", &[]).repeat(100_000)].concat();
         assert!(why(&many).contains("too many boxes"));
+    }
+
+    /// A WAV of 4480 bytes whose RIFF header and INFO list say nearly
+    /// 4 GiB, and whose title says 0xFFFFFF00 bytes: symphonia reserved
+    /// that much before reading it. Refused before decoding; the real one
+    /// still loads.
+    #[cfg(feature = "audio")]
+    #[test]
+    fn a_wav_whose_info_list_says_more_than_the_file_holds_is_refused() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/audio");
+        let err = match load_sound(&root, "wav-info-4g.wav") {
+            Ok(_) => panic!("loaded"),
+            Err(e) => e,
+        };
+        assert!(
+            err.contains("WAV INFO list says more than the file holds"),
+            "{err}"
+        );
+        assert!(load_sound(&root, "tone.wav").is_ok());
+
+        // The check alone, on chunks made here.
+        let chunk = |tag: &[u8; 4], len: u32, body: &[u8]| {
+            let pad: &[u8] = if body.len() % 2 == 1 { &[0] } else { &[] };
+            [tag.as_slice(), &len.to_le_bytes(), body, pad].concat()
+        };
+        let honest = |tag: &[u8; 4], body: &[u8]| chunk(tag, body.len() as u32, body);
+        let wave = |riff_len: Option<u32>, chunks: &[Vec<u8>]| {
+            let body = [b"WAVE".as_slice(), &chunks.concat()].concat();
+            let len = riff_len.unwrap_or(body.len() as u32);
+            [b"RIFF".as_slice(), &len.to_le_bytes(), &body].concat()
+        };
+        let fmt = honest(
+            b"fmt ",
+            &[1, 0, 1, 0, 0x44, 0xAC, 0, 0, 0x88, 0x58, 1, 0, 2, 0, 16, 0],
+        );
+        let data = honest(b"data", &[0; 8]);
+        let info = |entry: Vec<u8>| honest(b"LIST", &[b"INFO".as_slice(), &entry].concat());
+        let ok = |file: &[u8]| wav_info_checked(file).is_ok();
+        let title = honest(b"INAM", b"tone\0");
+        assert!(ok(&wave(
+            None,
+            &[fmt.clone(), info(title.clone()), data.clone()]
+        )));
+        // The entry's length fits its list only because the list and the
+        // RIFF header say so too.
+        let lying_entry = chunk(b"INAM", 0xFFFF_FF00, b"tone\0\0");
+        let lying_list = chunk(
+            b"LIST",
+            0xFFFF_FF10,
+            &[b"INFO".as_slice(), &lying_entry].concat(),
+        );
+        let lying = wave(
+            Some(0xFFFF_FFF0),
+            &[fmt.clone(), lying_list.clone(), data.clone()],
+        );
+        assert!(!ok(&lying));
+        assert!(!ok(&[b"junk before it".as_slice(), &lying].concat()));
+        // Held to an honest list, symphonia fails it before it allocates.
+        assert!(ok(&wave(
+            None,
+            &[fmt.clone(), info(lying_entry.clone()), data.clone()]
+        )));
+        // Another kind of list is skipped; after `data` nothing is read;
+        // without `WAVE` it is not a WAV.
+        let other = chunk(
+            b"LIST",
+            0xFFFF_FF10,
+            &[b"adtl".as_slice(), &lying_entry].concat(),
+        );
+        assert!(ok(&wave(Some(0xFFFF_FFF0), &[fmt.clone(), other])));
+        assert!(ok(&wave(
+            Some(0xFFFF_FFF0),
+            &[fmt.clone(), data.clone(), lying_list.clone()]
+        )));
+        let mut not_wave = lying.clone();
+        not_wave[8..12].copy_from_slice(b"AVI ");
+        assert!(ok(&not_wave));
+        // A WAV streamed by ffmpeg: its RIFF and data lengths 0xFFFFFFFF.
+        let streamed = wave(
+            Some(u32::MAX),
+            &[fmt, info(title), chunk(b"data", u32::MAX, &[0; 8])],
+        );
+        assert!(ok(&streamed));
     }
 
     /// The ID3 and Ogg checks alone: what symphonia reads is walked as it

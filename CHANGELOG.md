@@ -25,6 +25,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the app ended. An MP4's tables and sizes are now checked against what
   the file holds before its sound is decoded — the sound of a video
   dropped in as a sprite, which a behavior script can play, included.
+- **Nor can a crafted WAV ask for gigabytes.** A WAV of a few kilobytes
+  whose header and tag list said they were 4 GB long made the decoder set
+  that much aside for one tag. A WAV's tags are now checked against what
+  the file holds.
 - **A crafted MP4 can no longer freeze the app for a minute.** A video
   of under a kilobyte whose data-reference list sent the MP4 reader
   back over the same entry, a hundred million times over, held the

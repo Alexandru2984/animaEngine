@@ -126,9 +126,11 @@ reader reserves each sample table at the count it gives, unchecked: a
 1607-byte M4A whose chunk table said four billion entries asked for
 64 GiB and ended the process on a 30 GB machine, with no limit set;
 `mp4_tables_checked` holds the tables, sample sizes and boxes read whole
-to the file. Others may remain (an `esds` descriptor can still ask for
-up to 256 MiB); an out-of-process decoder would close all of them. To
-repeat one:
+to the file. A WAV's INFO entries are read at the length they give, held
+only to their list and the RIFF header, whose lengths the file gives as
+well: a 4480-byte WAV asked for 4 GiB (`wav_info_checked`). Others may
+remain (an `esds` descriptor can still ask for up to 256 MiB); an
+out-of-process decoder would close all of them. To repeat one:
 
 ```bash
 cargo +nightly fuzz run scene_file_read -- -max_total_time=1800 -rss_limit_mb=2048
