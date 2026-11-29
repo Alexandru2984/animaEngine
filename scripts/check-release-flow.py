@@ -11,6 +11,7 @@ upload/download-artifact v4 pass them (`name`, then `pattern` +
 files `gh release create` names are then expanded against what arrived.
 The builds themselves are not run. Needs PyYAML."""
 import fnmatch, glob, os, re, shutil, subprocess, sys, tempfile
+import shlex
 import yaml
 
 WF = sys.argv[1] if len(sys.argv) > 1 else ".github/workflows/release.yml"
@@ -89,7 +90,8 @@ check("merge-multiple: all four files side by side", merge is True and len(os.li
 check("publish: checksums", run(step("publish", "Checksums")["run"], ws))
 sums = open(os.path.join(dest, f"SHA256SUMS-{TAG}.txt")).read().split("\n")
 check("the sums cover the four", len([l for l in sums if l.strip()]) == 4)
-check("sha256sum -c passes", run(f"cd {path} && sha256sum -c SHA256SUMS-{TAG}.txt", ws))
+check("sha256sum -c passes",
+      run(f"cd {shlex.quote(path)} && sha256sum -c {shlex.quote(f'SHA256SUMS-{TAG}.txt')}", ws))
 att = next(s for s in pub["steps"] if s.get("uses", "").startswith("actions/attest-build-provenance"))
 subjects = [p.strip() for p in att["with"]["subject-path"].split("\n") if p.strip()]
 matched = {p: glob.glob(os.path.join(ws, p)) for p in subjects}

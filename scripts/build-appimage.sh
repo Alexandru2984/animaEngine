@@ -150,7 +150,9 @@ VERSION="$VERSION" \
 
 # Check the exclusion held rather than trust it.
 if find "$APPDIR" -name 'libxkbcommon*.so*' | grep -q .; then
-    rm -f "$REPO"/animaEngine*"${ARCH}".AppImage
+    # Where linuxdeploy writes it (OUTPUT_DIR), and the cwd it may use
+    # instead: the one it bundled into was left in $BUILD_DIR.
+    rm -f "$REPO"/animaEngine*"${ARCH}".AppImage "$BUILD_DIR"/animaEngine*"${ARCH}".AppImage
     die "libxkbcommon was bundled despite the exclusion: $(find "$APPDIR" -name 'libxkbcommon*.so*' | tr '\n' ' ')"
 fi
 

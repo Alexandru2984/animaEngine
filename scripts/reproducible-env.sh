@@ -10,6 +10,18 @@
 # whatever RUSTFLAGS the caller set; both scripts set the same, so the
 # second build is still a cache hit.
 _repro_root="$(pwd)"
+# Cargo splits RUSTFLAGS on whitespace: a path with a space in it cannot be
+# remapped this way, and rustc would stop on a flag cut in two. Said here,
+# plainly, instead.
+for _repro_path in "$_repro_root" "${CARGO_HOME:-$HOME/.cargo}" "${RUSTUP_HOME:-$HOME/.rustup}"; do
+    case "$_repro_path" in
+    *[[:space:]]*)
+        echo "reproducible-env.sh: '$_repro_path' has a space in it; build from a path without one" >&2
+        return 1 2>/dev/null || exit 1
+        ;;
+    esac
+done
+unset _repro_path
 export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=${_repro_root}=/build --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo --remap-path-prefix=${RUSTUP_HOME:-$HOME/.rustup}=/rustup"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || date +%s)}"
 unset _repro_root

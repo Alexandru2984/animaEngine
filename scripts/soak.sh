@@ -71,9 +71,13 @@ LOG_MAX_BYTES=$(( ${SOAK_LOG_MAX_MB:-20} * 1024 * 1024 ))
 # stdin → $LOG, rotated to $LOG.old once it passes LOG_MAX_BYTES. Bytes,
 # not characters, hence LC_ALL=C.
 cap_log() {
+  # The path goes to the shell single-quoted, its own single quotes
+  # written '\'' — in double quotes a `$`, a backtick or a `"` in it ran
+  # as shell.
   LC_ALL=C awk -v f="$LOG" -v max="$LOG_MAX_BYTES" '
+    BEGIN { q = f; gsub(/\047/, "\047\\\047\047", q); q = "\047" q "\047" }
     { print > f; fflush(f); n += length($0) + 1
-      if (n > max) { close(f); system("mv -f \"" f "\" \"" f ".old\""); n = 0 } }'
+      if (n > max) { close(f); system("mv -f " q " " substr(q, 1, length(q) - 1) ".old\047"); n = 0 } }'
 }
 
 # ── 1) Build ─────────────────────────────────────────────────────────
