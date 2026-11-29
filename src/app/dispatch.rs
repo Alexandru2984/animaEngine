@@ -30,17 +30,19 @@ impl App {
                 self.save_and_exit(event_loop);
             }
             Action::Paste => self.paste(),
-            // Actions whose runtime path lives outside the in-app
-            // dispatch: HideOverlay fires only as a global hotkey;
-            // OpenCommandPalette is intercepted by `panels.rs` reading
-            // egui's keyboard input. Both reach this match arm when
-            // a user rebinds them onto a chord that's still active in
-            // edit mode — we leave the handling to the original sites
-            // rather than duplicate it here.
-            Action::HideOverlay | Action::OpenCommandPalette => {}
+            // The palette is opened by `panels.rs`, reading egui's keys.
+            Action::OpenCommandPalette => {}
             Action::OpenContextMenu => self.open_menu_from_keyboard(),
             // As the global shortcuts do: the event each stands for now.
-            Action::ToggleFocus | Action::ToggleSnooze | Action::ToggleMute => {
+            // The hide shortcut comes here as a key when the grab did not
+            // take it — bound to a bare key, which is never grabbed, or
+            // held by another app — and was dropped, while the native
+            // Wayland loop hides the overlay (DUP-001). Pressed here, the
+            // overlay is shown, so it hides.
+            Action::HideOverlay
+            | Action::ToggleFocus
+            | Action::ToggleSnooze
+            | Action::ToggleMute => {
                 let visible = std::sync::atomic::AtomicBool::new(!self.overlay_hidden);
                 if let Some(event) = crate::hotkeys::action_to_event(action, &visible) {
                     winit::application::ApplicationHandler::user_event(self, event_loop, event);
