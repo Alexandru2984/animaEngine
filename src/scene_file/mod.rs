@@ -400,27 +400,15 @@ pub(crate) fn not_ours_or_damaged(e: &str, not_ours: &'static str) -> AnimaError
 /// that does not exist yet. Returns the scene, its characters pointing
 /// there, and its own picture. On failure nothing is left in `into`.
 pub fn import(file: &Path, into: &Path) -> Result<Imported> {
-    let meta = std::fs::metadata(file)?;
-    if !meta.is_file() {
-        return Err(AnimaError::said_as(Msg::new("error-not-a-file")));
-    }
-    if meta.len() > MAX_FILE_BYTES {
-        return Err(too_big_to_open());
-    }
-    // Held to the cap as it is read too: the size above was looked up
-    // before, and the file may have grown since.
-    let bytes = read_whole(file)?;
+    let bytes = read_archive(file)?;
     let entries = zip::read(&bytes, MAX_ENTRIES)
         .map_err(|e| not_ours_or_damaged(&e, "error-not-a-scene-file"))?;
-    let manifest = entries
-        .iter()
-        .find(|e| e.name == MANIFEST)
-        .ok_or_else(|| AnimaError::said_as(Msg::new("error-not-a-scene-file")))?;
-    if manifest.data.len() as u64 > MAX_CONFIG_BYTES {
-        return Err(damaged("its scene.toml is too big"));
-    }
-    let text =
-        std::str::from_utf8(manifest.data).map_err(|_| damaged("its scene.toml is not text"))?;
+    let text = manifest_in(
+        &entries,
+        MANIFEST,
+        MAX_CONFIG_BYTES,
+        "error-not-a-scene-file",
+    )?;
     // Read as a table first: a newer format says so before anything in
     // it fails to read, and a character or group that does not read is
     // left out, not the whole file (`scenes::from_table`).
@@ -455,30 +443,13 @@ pub fn import(file: &Path, into: &Path) -> Result<Imported> {
             thumbnail = Some(crate::scene_thumb::decode(entry.data)?);
             continue;
         }
-        if !is_asset_name(entry.name) {
-            return Err(damaged(format!(
-                "unexpected file inside: {}",
-                crate::drop_validate::redact_path(Path::new(entry.name))
-            )));
-        }
-        if entry.data.len() as u64 > MAX_ASSET_FILE_BYTES {
-            return Err(damaged(format!(
-                "{} is over the {} MB a picture may be",
-                entry.name,
-                MAX_ASSET_FILE_BYTES / (1024 * 1024)
-            )));
-        }
+        check_asset(entry)?;
         assets.push(*entry);
     }
 
     tidy(&mut scene);
     for c in &mut scene.characters {
-        c.asset_path = local_path(&c.asset_type, &c.asset_path, &assets, into)
-            .ok_or_else(|| damaged(format!("{}: its picture is not in the file", c.name)))?;
-        for state in c.animations.values_mut() {
-            state.asset_path = local_path(&state.asset_type, &state.asset_path, &assets, into)
-                .ok_or_else(|| damaged(format!("{}: its picture is not in the file", c.name)))?;
-        }
+        point_into(c, &assets, into)?;
     }
 
     unpack(&assets, into)?;
@@ -603,8 +574,77 @@ fn fit_axis(pos: &[f32], size: f32, lo: f32, hi: f32) -> Vec<f32> {
         .collect()
 }
 
-/// A scene or backup file read whole, within `MAX_FILE_BYTES` as it is
-/// read (`util::read_capped`).
+/// A scene or backup file read whole: a regular file, within
+/// `MAX_FILE_BYTES` by its size and as it is read — the size was looked up
+/// before, and the file may have grown since. What [`import`] and
+/// [`backup::read`] both start with.
+fn read_archive(file: &Path) -> Result<Vec<u8>> {
+    let meta = std::fs::metadata(file)?;
+    if !meta.is_file() {
+        return Err(AnimaError::said_as(Msg::new("error-not-a-file")));
+    }
+    if meta.len() > MAX_FILE_BYTES {
+        return Err(too_big_to_open());
+    }
+    read_whole(file)
+}
+
+/// The manifest `name` among `entries`, as text of at most `max` bytes.
+/// Without one, the file is not ours: `not_ours` says what it is not.
+fn manifest_in<'a>(
+    entries: &[zip::Entry<'a>],
+    name: &str,
+    max: u64,
+    not_ours: &'static str,
+) -> Result<&'a str> {
+    let manifest = entries
+        .iter()
+        .find(|e| e.name == name)
+        .ok_or_else(|| AnimaError::said_as(Msg::new(not_ours)))?;
+    if manifest.data.len() as u64 > max {
+        return Err(damaged(format!("its {name} is too big")));
+    }
+    std::str::from_utf8(manifest.data).map_err(|_| damaged(format!("its {name} is not text")))
+}
+
+/// Any other entry of a scene or backup file: a picture, by its name
+/// (`is_asset_name`) and its size.
+fn check_asset(entry: &zip::Entry<'_>) -> Result<()> {
+    if !is_asset_name(entry.name) {
+        return Err(damaged(format!(
+            "unexpected file inside: {}",
+            crate::drop_validate::redact_path(Path::new(entry.name))
+        )));
+    }
+    if entry.data.len() as u64 > MAX_ASSET_FILE_BYTES {
+        return Err(damaged(format!(
+            "{} is over the {} MB a picture may be",
+            entry.name,
+            MAX_ASSET_FILE_BYTES / (1024 * 1024)
+        )));
+    }
+    Ok(())
+}
+
+/// Point `c` and each of its states at its picture as unpacked into
+/// `into` (`local_path`); one the file does not have fails the file.
+fn point_into(
+    c: &mut crate::config::CharacterConfig,
+    assets: &[zip::Entry<'_>],
+    into: &Path,
+) -> Result<()> {
+    let missing = |name: &str| damaged(format!("{name}: its picture is not in the file"));
+    c.asset_path =
+        local_path(&c.asset_type, &c.asset_path, assets, into).ok_or_else(|| missing(&c.name))?;
+    for state in c.animations.values_mut() {
+        state.asset_path = local_path(&state.asset_type, &state.asset_path, assets, into)
+            .ok_or_else(|| missing(&c.name))?;
+    }
+    Ok(())
+}
+
+/// [`read_archive`]'s read, held to `MAX_FILE_BYTES` as it goes
+/// (`util::read_capped`).
 fn read_whole(file: &Path) -> Result<Vec<u8>> {
     crate::util::read_capped(file, MAX_FILE_BYTES).map_err(|e| {
         if e.kind() == std::io::ErrorKind::InvalidData {

@@ -269,26 +269,10 @@ fn thumb_index(name: &str) -> Option<usize> {
 /// Read the backup `file`, and put its pictures in `into` — a folder that
 /// does not exist yet. On failure nothing is left in `into`.
 pub fn read(file: &Path, into: &Path) -> Result<Restored> {
-    let meta = std::fs::metadata(file)?;
-    if !meta.is_file() {
-        return Err(AnimaError::said_as(Msg::new("error-not-a-file")));
-    }
-    if meta.len() > MAX_FILE_BYTES {
-        return Err(super::too_big_to_open());
-    }
-    // Held to the cap as it is read too (`scene_file::read_whole`).
-    let bytes = super::read_whole(file)?;
+    let bytes = super::read_archive(file)?;
     let entries = zip::read(&bytes, MAX_ENTRIES)
         .map_err(|e| super::not_ours_or_damaged(&e, "error-not-a-backup"))?;
-    let manifest = entries
-        .iter()
-        .find(|e| e.name == MANIFEST)
-        .ok_or_else(|| AnimaError::said_as(Msg::new("error-not-a-backup")))?;
-    if manifest.data.len() as u64 > MAX_MANIFEST_BYTES {
-        return Err(super::damaged("its backup.toml is too big"));
-    }
-    let text = std::str::from_utf8(manifest.data)
-        .map_err(|_| super::damaged("its backup.toml is not text"))?;
+    let text = super::manifest_in(&entries, MANIFEST, MAX_MANIFEST_BYTES, "error-not-a-backup")?;
     let (mut config, scenes) = read_manifest(text)?;
     // A backup may come from anyone, so it is held to what this version
     // can read and tidy. What it cannot — a newer version's character or
@@ -322,18 +306,7 @@ pub fn read(file: &Path, into: &Path) -> Result<Restored> {
             thumbs.push((i, crate::scene_thumb::decode(entry.data)?));
             continue;
         }
-        if !super::is_asset_name(entry.name) {
-            return Err(super::damaged(format!(
-                "unexpected file inside: {}",
-                crate::drop_validate::redact_path(Path::new(entry.name))
-            )));
-        }
-        if entry.data.len() as u64 > crate::constants::MAX_ASSET_FILE_BYTES {
-            return Err(super::damaged(format!(
-                "{} is over the size a picture may be",
-                entry.name
-            )));
-        }
+        super::check_asset(entry)?;
         assets.push(*entry);
     }
 
@@ -355,19 +328,8 @@ pub fn read(file: &Path, into: &Path) -> Result<Restored> {
         super::tidy(&mut scene);
         w.characters = scene.characters;
     }
-    let point = |c: &mut CharacterConfig| -> Result<()> {
-        c.asset_path = super::local_path(&c.asset_type, &c.asset_path, &assets, into)
-            .ok_or_else(|| super::damaged(format!("{}: its picture is not in the file", c.name)))?;
-        for state in c.animations.values_mut() {
-            state.asset_path =
-                super::local_path(&state.asset_type, &state.asset_path, &assets, into).ok_or_else(
-                    || super::damaged(format!("{}: its picture is not in the file", c.name)),
-                )?;
-        }
-        Ok(())
-    };
     for c in characters_mut(&mut config) {
-        point(c)?;
+        super::point_into(c, &assets, into)?;
     }
     config.sanitize();
 
@@ -379,7 +341,7 @@ pub fn read(file: &Path, into: &Path) -> Result<Restored> {
     {
         super::tidy(&mut scene);
         for c in &mut scene.characters {
-            point(c)?;
+            super::point_into(c, &assets, into)?;
         }
         let thumb = thumbs
             .iter()
@@ -658,6 +620,118 @@ mod tests {
         assert!(read(&file, &into).is_err());
         assert!(!into.exists());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A scene file and a backup go through the same gates on the way in
+    /// (`scene_file::read_archive`, `manifest_in`, `check_asset`): each
+    /// bad file below is refused by both, and neither leaves its folder.
+    #[test]
+    fn scene_files_and_backups_refuse_the_same_bad_files() {
+        let dir = tmp("same-gates");
+        let zip_of = |entries: &[(&str, &[u8])]| {
+            let mut w = zip::Writer::new(Vec::new());
+            for (name, data) in entries {
+                w.add(name, data).unwrap();
+            }
+            w.finish().unwrap()
+        };
+        let scene_manifest = "format = 1\n[scene]\nname = \"s\"\n";
+        // No characters: the default ones' pictures are not in the file.
+        let empty = AppConfig {
+            characters: Vec::new(),
+            ..AppConfig::default()
+        };
+        let backup_manifest = manifest_text(&empty, &[]).unwrap();
+        let too_long = |cap: u64| "#".repeat(cap as usize + 1);
+        let picture: &[(&str, &[u8])] = &[("assets/0/a.png", b"x")];
+        let cases = [
+            // A folder, not a file.
+            ("a folder", None, None),
+            (
+                "not a zip",
+                Some(b"plain".to_vec()),
+                Some(b"plain".to_vec()),
+            ),
+            ("no manifest", Some(zip_of(picture)), Some(zip_of(picture))),
+            (
+                "a manifest that is not text",
+                Some(zip_of(&[(super::super::MANIFEST, &[0xFF, 0xFE])])),
+                Some(zip_of(&[(MANIFEST, &[0xFF, 0xFE])])),
+            ),
+            (
+                "a manifest past its cap",
+                Some(zip_of(&[(
+                    super::super::MANIFEST,
+                    too_long(MAX_CONFIG_BYTES).as_bytes(),
+                )])),
+                Some(zip_of(&[(
+                    MANIFEST,
+                    too_long(MAX_MANIFEST_BYTES).as_bytes(),
+                )])),
+            ),
+            (
+                "a file outside the pictures",
+                Some(zip_of(&[
+                    (super::super::MANIFEST, scene_manifest.as_bytes()),
+                    ("../../etc/evil", b"x"),
+                ])),
+                Some(zip_of(&[
+                    (MANIFEST, backup_manifest.as_bytes()),
+                    ("../../etc/evil", b"x"),
+                ])),
+            ),
+        ];
+        let scene_file = dir.join("s.animascene");
+        let backup_file = dir.join("b.animabackup");
+        let into = dir.join("in");
+        for (what, scene, backup) in cases {
+            for (path, bytes) in [(&scene_file, &scene), (&backup_file, &backup)] {
+                let _ = std::fs::remove_dir_all(path);
+                let _ = std::fs::remove_file(path);
+                match bytes {
+                    Some(b) => std::fs::write(path, b).unwrap(),
+                    None => std::fs::create_dir(path).unwrap(),
+                }
+            }
+            assert!(
+                super::super::import(&scene_file, &into).is_err(),
+                "scene: {what}"
+            );
+            assert!(!into.exists(), "scene: {what}");
+            assert!(read(&backup_file, &into).is_err(), "backup: {what}");
+            assert!(!into.exists(), "backup: {what}");
+        }
+        // Controls: the same manifests, good, come in.
+        for path in [&scene_file, &backup_file] {
+            let _ = std::fs::remove_dir_all(path);
+        }
+        std::fs::write(
+            &scene_file,
+            zip_of(&[(super::super::MANIFEST, scene_manifest.as_bytes())]),
+        )
+        .unwrap();
+        std::fs::write(
+            &backup_file,
+            zip_of(&[(MANIFEST, backup_manifest.as_bytes())]),
+        )
+        .unwrap();
+        let scene = super::super::import(&scene_file, &into);
+        assert!(scene.is_ok(), "{:?}", scene.err());
+        let _ = std::fs::remove_dir_all(&into);
+        let backup = read(&backup_file, &into);
+        assert!(backup.is_ok(), "{:?}", backup.err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A picture inside either kind of file: by its name, and its size.
+    #[test]
+    fn an_entry_is_a_picture_by_name_and_size() {
+        let big = vec![0u8; crate::constants::MAX_ASSET_FILE_BYTES as usize + 1];
+        let entry = |name, data| zip::Entry { name, data };
+        assert!(super::super::check_asset(&entry("assets/0/a.png", b"x")).is_ok());
+        assert!(super::super::check_asset(&entry("assets/0/a.exe", b"x")).is_err());
+        assert!(super::super::check_asset(&entry("../a.png", b"x")).is_err());
+        assert!(super::super::check_asset(&entry("assets/0/a.png", &big)).is_err());
     }
 
     #[test]
