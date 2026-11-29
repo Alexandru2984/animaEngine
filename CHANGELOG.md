@@ -8,6 +8,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **A crafted MP4 video can no longer end the app.** A video of about
+  2 KB whose time table said it held four billion frames made the MP4
+  reader panic on its first frame, which ended the app when the video
+  was dropped in or its scene opened. Such a video is refused now. Found
+  by fuzzing.
 - **A crafted FLAC sound can no longer ask for gigabytes of memory.** A
   sound file under a kilobyte whose picture said it was 3 GB long made
   the decoder set aside that much before reading it — enough to end the

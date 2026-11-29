@@ -204,6 +204,9 @@ pub fn checked_samples(track: &mp4::Mp4Track, file_size: u64, limit: u32) -> Res
             }
             covered = covered
                 .checked_add(entry.sample_count)
+                // The crate counts from 1, the first sample's number
+                // (`sample_time`): 1 + `covered` must fit as well.
+                .filter(|&sum| sum < u32::MAX)
                 .ok_or_else(|| refused("time table sample counts overflow"))?;
             elapsed = u64::from(entry.sample_count)
                 .checked_mul(u64::from(entry.sample_delta))

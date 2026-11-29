@@ -130,7 +130,19 @@ to the file. A WAV's INFO entries are read at the length they give, held
 only to their list and the RIFF header, whose lengths the file gives as
 well: a 4480-byte WAV asked for 4 GiB (`wav_info_checked`). Others may
 remain (an `esds` descriptor can still ask for up to 256 MiB); an
-out-of-process decoder would close all of them. To repeat one:
+out-of-process decoder would close all of them.
+
+Then every target for twenty minutes, six at a time, from its seeds and
+corpus (2026-11-29): 2.43 billion runs in all, from `keychord_parse`'s
+778 million to `folder_drop`'s 93 thousand. One find: `video_decode`,
+after 19 minutes, a mutation of its `tiny.mp4` seed whose time table
+says 4 294 967 295 samples. `mp4_guard::checked_samples` summed the
+counts from 0 and found they fit; `mp4` sums them from 1, the first
+sample's number, overflowed, and `read_sample` unwrapped the error — a
+panic on the first sample, on the thread that loads the scene. The
+guard counts from 1 now; the input is a seed. `audio_decode`, rebuilt
+with the sound checks above and given tagged and lying seeds, then ran
+15 minutes: 4.1 million runs, nothing. To repeat one:
 
 ```bash
 cargo +nightly fuzz run scene_file_read -- -max_total_time=1800 -rss_limit_mb=2048

@@ -784,6 +784,23 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A time table whose first entry says 4 294 967 295 samples: the
+    /// guard summed the counts from 0 and found that it fits, `mp4` 0.14
+    /// sums them from 1 — the first sample's number — and overflowed
+    /// into the `unwrap` in `read_sample`, a panic on the first sample.
+    /// Found by the `video_decode` fuzz target in a 20-minute run.
+    #[test]
+    fn a_time_table_of_u32_max_samples_is_refused_not_a_panic() {
+        let dir = scratch("stts_max");
+        let bad = edited_mp4(&dir, "stts_max.mp4", |b| {
+            let at = find(b, b"stts");
+            let entry0 = at + 4 + 4 + 4; // fourcc, version+flags, entry_count
+            b[entry0..entry0 + 4].copy_from_slice(&be32(u32::MAX));
+        });
+        assert_refused(load_within(&bad, 20), "stts of u32::MAX samples");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A time table covering fewer samples than the clip has: the samples
     /// it covers still play, where the rest used to panic.
     #[test]
