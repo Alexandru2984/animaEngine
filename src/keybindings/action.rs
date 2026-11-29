@@ -286,57 +286,6 @@ impl Action {
         }
     }
 
-    /// One-line *why* the action exists. Secondary text in the command
-    /// palette so similar actions are distinguishable before firing.
-    pub fn description(self) -> &'static str {
-        match self {
-            Self::ToggleEditMode => "Switch between pass-through and edit mode.",
-            Self::HideOverlay => "Show or hide the whole overlay (tray-compatible).",
-            Self::PauseAll => "Freeze every animation. Useful for screenshots.",
-            Self::ToggleFocus => "Work, a break, and round again — or stop it.",
-            Self::ToggleSnooze => "Out of sight for a quarter of an hour — or back now.",
-            Self::ToggleMute => "Silence every sound — or bring them back.",
-            Self::QuitWithSave => "Persist any pending edits and exit.",
-            Self::SaveNow => "Force-write the config without exiting.",
-            Self::OpenCommandPalette => {
-                "Search themes and presets, and apply one from the keyboard."
-            }
-            Self::Undo => "Take back the last change to the scene.",
-            Self::Redo => "Put back the last change you undid.",
-            Self::CycleEntity => "Step through every character in z-order.",
-            Self::SelectAll => "Select every character on screen, to group or arrange them.",
-            Self::OpenContextMenu => {
-                "The right-click menu, from the keyboard: Save as GIF, Share, Arrange and the rest."
-            }
-            Self::DeleteSelected => "Remove the selected character from the scene.",
-            Self::NudgeUp => "Move the selection 10 px up (1 px with Shift).",
-            Self::NudgeDown => "Move the selection 10 px down (1 px with Shift).",
-            Self::NudgeLeft => "Move the selection 10 px left (1 px with Shift).",
-            Self::NudgeRight => "Move the selection 10 px right (1 px with Shift).",
-            Self::CenterOnScreen => "Snap the selection to the screen centre.",
-            Self::ToggleVisible => "Show or hide the selected character.",
-            Self::ToggleGravity => "Enable or disable physics on the selection.",
-            Self::TogglePlayback => "Play or pause the selected character's animation.",
-            Self::DuplicateSelected => "Spawn a copy of the selected character nearby.",
-            Self::ResetTransform => "Restore scale 1.0 and opacity 1.0.",
-            Self::CopySelected => "Keep the selection to paste, here or in another scene.",
-            Self::CutSelected => "Copy the selection and remove it, to paste elsewhere.",
-            Self::Paste => "Add the copied characters, or an image copied elsewhere.",
-            Self::GroupSelected => "Make a group of the selection; a click then takes all of it.",
-            Self::UngroupSelected => "Dissolve the groups the selection is in.",
-            Self::BringForward => "Raise the selected character by one z-step.",
-            Self::SendBackward => "Lower the selected character by one z-step.",
-            Self::FpsUp => "Speed the selected character's animation up by 2 fps.",
-            Self::FpsDown => "Slow the selected character's animation by 2 fps.",
-            Self::OpacityUp => "Make the selected character 10 % more opaque.",
-            Self::OpacityDown => "Make the selected character 10 % more transparent.",
-            Self::CycleMonitor => "Pin the selected character to the next monitor.",
-            Self::ShowEntityInfo => "Show the selection in the Inspector tab.",
-            Self::ShowHelp => "Open the Keybindings tab: every shortcut, as it is bound.",
-            Self::TogglePerfOverlay => "Show or hide the live FPS / frame-time overlay.",
-        }
-    }
-
     // ── Per-action default chord arrays ──
     //
     // Declared as associated `const` items so each `&'static [KeyChord]`

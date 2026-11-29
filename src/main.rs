@@ -170,7 +170,17 @@ fn main() {
     if let Err(e) = std::thread::Builder::new()
         .name("anima-cache-sweep".into())
         .spawn(|| {
-            anima_engine::animation::cache::sweep();
+            // Said, not dropped: what it freed and kept is what someone
+            // asking about the cache's size wants to read (DEAD-001).
+            let swept = anima_engine::animation::cache::sweep();
+            if swept.removed > 0 {
+                tracing::info!(
+                    "Frame cache: {} old file(s) removed, {} MB freed, {} MB kept",
+                    swept.removed,
+                    swept.freed_bytes / (1024 * 1024),
+                    swept.kept_bytes / (1024 * 1024)
+                );
+            }
         })
     {
         tracing::warn!("Cache-sweep thread failed to spawn: {e}");

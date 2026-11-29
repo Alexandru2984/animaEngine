@@ -19,7 +19,9 @@
 #[cfg(not(windows))]
 use crate::error::AnimaError;
 use crate::error::Result;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(not(windows))]
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU8, Ordering};
 
 /// The entry's file name: the app id, as the portal names it too.
@@ -34,12 +36,8 @@ pub fn in_flatpak() -> bool {
     Path::new("/.flatpak-info").exists()
 }
 
-/// Where the native entry goes.
-pub fn entry_path() -> Option<PathBuf> {
-    autostart_dir().map(|dir| dir.join(ENTRY_NAME))
-}
-
 /// The user's XDG autostart folder.
+#[cfg(not(windows))]
 fn autostart_dir() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|d| d.config_dir().join("autostart"))
 }

@@ -36,14 +36,22 @@ mod tests {
     use super::*;
     use std::collections::{BTreeMap, HashSet};
 
+    /// What stopped a chord's walk is named: a modifier this build does
+    /// not know, or the key. `UnknownModifier` was never made: `Ctrl+Hyper+A`
+    /// said "unknown key `Hyper+A`" (DEAD-001).
+    #[test]
+    fn an_unknown_modifier_is_named_as_one() {
+        let err = |s: &str| s.parse::<KeyChord>().unwrap_err().to_string();
+        assert_eq!(err("Ctrl+Hyper+A"), "unknown modifier `Hyper`");
+        assert_eq!(err("Ctrl+Nope"), "unknown key `Nope`");
+        assert!("Ctrl++".parse::<KeyChord>().is_ok(), "`+` itself is a key");
+        assert!("Ctrl+Shift+A".parse::<KeyChord>().is_ok());
+    }
+
     #[test]
     fn every_action_has_full_metadata() {
         for &action in Action::ALL {
             assert!(!action.label().is_empty(), "{action:?} has empty label");
-            assert!(
-                !action.description().is_empty(),
-                "{action:?} has empty description"
-            );
             // The timers' are unbound as they come: a default would be a
             // key taken from every other app once global.
             let unbound = matches!(

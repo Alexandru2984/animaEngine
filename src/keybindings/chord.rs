@@ -252,7 +252,17 @@ impl FromStr for KeyChord {
             mods |= bit;
             rest = &rest[plus_idx + 1..];
         }
-        let key = KeyCode::from_str(rest)?;
+        let key = KeyCode::from_str(rest).map_err(|e| {
+            // `Ctrl+Hyper+A`: what stopped the walk is a modifier this
+            // build does not know, not a key `Hyper+A`. The variant was
+            // never made, and the error named the wrong thing (DEAD-001).
+            match rest.split_once('+') {
+                Some((first, _)) if !first.is_empty() => {
+                    ChordParseError::UnknownModifier(first.to_string())
+                }
+                _ => e,
+            }
+        })?;
         Ok(Self { mods, key })
     }
 }
