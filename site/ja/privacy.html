@@ -34,7 +34,7 @@
     <h2>アプリがコンピューターに保存するもの</h2>
     <ul>
       <li>設定とシーン。ユーザーの設定フォルダー(Linux では <code>~/.config/animaengine</code>、Windows では <code>%APPDATA%\animaEngine</code>)に保存されます。</li>
-      <li>追加した画像はアセットライブラリに、その読み込み済みのコピーはキャッシュフォルダーに保存され、読み込みが速くなります。</li>
+      <li>追加した画像はアセットライブラリに、その読み込み済みのコピーはキャッシュフォルダー(Linux では <code>~/.cache/animaengine</code>、Windows では <code>%LOCALAPPDATA%\animaEngine</code>)に保存され、読み込みが速くなります。</li>
       <li>クラッシュの後には、直前のシーンのコピー(<code>anima-engine --recover</code> 用)。</li>
     </ul>
     <p>すべてはあなたのコンピューターの、あなたのユーザーのフォルダーに残ります。アンインストールしても再インストールに備えて残るので、消したいときはそれらのフォルダーを削除してください。場所は<a href="https://github.com/Alexandru2984/animaEngine/blob/main/docs/faq.md#removing-it">よくある質問</a>にあります。</p>
