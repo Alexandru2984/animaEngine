@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 {{alternates}}
@@ -54,6 +55,7 @@
       <figure class="trailer">
         <video controls preload="none" width="1280" height="720" poster="{{root}}media/trailer-poster.jpg" aria-describedby="trailer-about">
           <source src="{{root}}media/trailer-720p.webm" type="video/webm">
+          <source src="{{root}}media/trailer-720p.mp4" type="video/mp4">
         </video>
         <figcaption id="trailer-about">{{trailer}}</figcaption>
       </figure>

@@ -112,6 +112,7 @@ check them before uploading, and run the script again for others.
 | `build/trailer/trailer-1080p.mp4` | 1920×1080, 33 s, H.264 | Steam's trailer upload |
 | `build/trailer/trailer-1080p.webm` | 1920×1080, 33 s, VP9 | itch.io, a download |
 | `site/media/trailer-720p.webm` | 1280×720, 33 s, VP9, 1 MB | The product page |
+| `site/media/trailer-720p.mp4` | 1280×720, 33 s, H.264 Main, 1.3 MB | The product page, for browsers without VP9 (older Safari, iOS) |
 | `site/media/trailer-poster.jpg` | 1280×720 | Its poster: the title card |
 
 No sound: add music if a store asks for an audio track. A title card,

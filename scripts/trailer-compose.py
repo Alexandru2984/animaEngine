@@ -14,6 +14,8 @@ examples/store_pictures.rs. Writes:
     trailer-1080p.webm  VP9, for itch.io and the site's downloads
     trailer-1080p.mp4   H.264, for stores that ask for MP4 (Steam)
     trailer-720p.webm   VP9, small, for the product page
+    trailer-720p.mp4    H.264, the product page's fallback for browsers
+                        without VP9 (older Safari, iOS)
     trailer-poster.png  the title card, 1280x720
 
 Needs Pillow and ffmpeg with libvpx-vp9 and libx264.
@@ -127,6 +129,12 @@ def main():
                     "-an", str(OUT / "trailer-1080p.mp4")], check=True)
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(master), "-vf", "scale=1280:720:flags=lanczos",
                     *vp9, "-crf", "36", str(OUT / "trailer-720p.webm")], check=True)
+    # Main profile, level 3.1, the colour range a phone expects: what an
+    # older Safari or iOS plays where it has no VP9 (BUILD-003).
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(master),
+                    "-vf", "scale=1280:720:flags=lanczos:out_range=tv,format=yuv420p", "-color_range", "tv",
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "24", "-profile:v", "main", "-level", "3.1",
+                    "-movflags", "+faststart", "-an", str(OUT / "trailer-720p.mp4")], check=True)
     Image.open(tmp / "title.png").resize((1280, 720), Image.LANCZOS).save(OUT / "trailer-poster.png", optimize=True)
     for f in sorted(OUT.glob("trailer*")):
         print(f"{f}  {f.stat().st_size // 1024} KB")
