@@ -87,6 +87,18 @@
   </recommends>
 
   <releases>
+    <release version="1.6.0" date="2026-11-30">
+      <description>
+        <p>Files from elsewhere can no longer crash the app, and many rough edges are gone.</p>
+        <ul>
+          <li>Crafted videos, sounds and pictures that froze the overlay, crashed it or asked for gigabytes of memory are refused.</li>
+          <li>Backups, and the copies of your settings kept aside, are readable by you alone; a restored backup or a Shimeji pack can no longer reach past the checks.</li>
+          <li>Native Wayland: scene switches are saved at once, clipboard keys work on non-Latin layouts, and a stuck clipboard reader can no longer freeze the overlay.</li>
+          <li>X11: the overlay follows a change of monitor mode, a changed global shortcut works at once, and copy and paste survive a very large copy.</li>
+          <li>Large characters load with far less memory, and timers keep their time when the clock changes.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.5.2" date="2026-11-11">
       <description>
         <p>Quit works again on sway and Hyprland, and the first-run tour fits a hidden ⚙ button.</p>

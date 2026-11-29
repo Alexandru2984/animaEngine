@@ -17,44 +17,69 @@ parallel feature tracks.
 | 0.5.0   | Platform reach | native Wayland parity (wlroots), `cargo-fuzz` harness |
 | 0.5.1 – 0.5.4 | Hardening | audit follow-ups: per-asset caps, redaction sweep, path canonicalisation, refactor split, MAX_ENTITIES enforcement, AT-SPI disclosure |
 
-## Next: 1.5.0 — built, not yet released
-
-The characters come to life, and the overlay finds a place in your day:
-tapping them, their own lines and sounds, tag, following, greetings,
-moods, hours of their own; reminders, a focus timer, bedtime, snooze,
-dozing while you are away; undo, several characters at once, groups and
-alignment; named scenes with pictures and a schedule, shared as files,
-and backups. Alongside: sound volumes, the whole of it from the
-keyboard, next to no CPU while nothing moves, each monitor drawn sharp
-at its own scale on native Wayland, and configs, scenes and backups
-from a newer version read as far as this one can. Additive for
-upgraders; 1.4 reads a 1.5 config only while it holds nothing new to
-1.4, such as a character playing tag.
-
-Every piece has run in the headless test rig on both backends, with a
-30-minute everything-on soak flat on each. Before the tag: the
-[GNOME checklist](docs/gnome-checklist-1.5.md) on a real session, then
-the release commit. Notes: [docs/release-notes/v1.5.0.md](docs/release-notes/v1.5.0.md).
-
-## Candidates for 1.6
+## Candidates for 1.7
 
 Not commitments — what is known to be missing, with where it came from.
 
-- **Verification debt.** Run the Windows build on real Windows (it
-  compiles in CI and its unit tests pass under Wine). Publish the
-  Flatpak on Flathub from the in-repo manifest, and the AUR package.
-  The 7-day desktop soak (docs/soak-testing.md) has a protocol, not yet
-  results. A native speaker's pass over the nine machine-translated
-  languages, which carry most of 1.5's new text.
-- **Deferred hardening** (from the post-1.0 audits): the OpenH264
-  decoder out of process (the `video` feature's opt-out is the interim
-  answer), and a reproducible-build check in CI in a digest-pinned
-  container — the release binary itself was shown reproducible locally
-  in 1.5 ([threat-model.md](docs/threat-model.md)).
+- **Windows out of preview.** The build has run under Wine only: run it
+  on real Windows (the kit in `packaging/windows/test-kit/`), above all
+  the fixes checked there by Wine or by reading alone — the tray,
+  starting twice while quitting, recovery after a GPU reset, shortcuts
+  registered again when changed (they apply at the next start for now).
+  Then sign it; until then SmartScreen asks on every download.
+- **Publishing.** Flathub: the manifest builds and passes the linter;
+  the submission and the app id's verification token on animaengine.eu
+  are still to do ([flatpak/FLATHUB.md](flatpak/FLATHUB.md)). The AUR
+  package and the Flathub manifest follow each tag.
+- **Decoders out of process.** OpenH264 and symphonia decode in the
+  app's own process, behind checks written for each way found to crash
+  them or have them allocate without bound
+  ([docs/fuzzing.md](docs/fuzzing.md)). A decoder in a process of its
+  own would close the ways not found yet — an MP4 sound's `esds`
+  descriptor can still ask for 256 MiB. The `video` feature's opt-out
+  remains the interim answer for video.
+- **One core for both loops.** The X11 and native Wayland loops still
+  each hold the session's state and run its steps; seven of the eight
+  differences the 2026-11 audit found between them are closed, the last
+  being the next item. Merged piece by piece, not in one rewrite.
+- **Native Wayland after a lost GPU.** The X11 path and Windows rebuild
+  the renderer when its surface keeps failing; the native loop does not
+  yet, and the test rig has no way to cause a GPU reset.
+- **Verification debt.** The 7-day desktop soak (docs/soak-testing.md)
+  has a protocol, not yet results. A native speaker's pass over the nine
+  machine-translated languages. A reproducible-build check in CI, in a
+  digest-pinned container — the release binary was shown reproducible
+  locally in 1.5 ([threat-model.md](docs/threat-model.md)).
 
 ## Released
 
-**1.4.0 (current)** — screen readers, a file chooser, and a command
+**1.6.0 (current)** — trust (2026-11-30). After an adversarial audit of
+the whole tree and fuzzing of the app's file readers (17 targets, in
+CI on every push): crafted videos, sounds and pictures can no longer crash or
+freeze the app or have it ask for gigabytes of memory; backups and the
+copies of the settings kept aside are private; a restored backup, a
+Shimeji pack or a script can no longer reach past its checks; and a
+long list of fixes on both backends. Behavior scripts lost function
+pointers and capturing closures, which escaped Rhai's memory limits; no
+bundled script used them. Windows remains a preview. Notes:
+[docs/release-notes/v1.6.0.md](docs/release-notes/v1.6.0.md).
+
+**1.5.2** — Quit works again on sway and Hyprland, and the first-run
+tour fits a hidden ⚙ button (2026-11-11).
+
+**1.5.1** — the ⚙ button can be hidden, animated PNGs play, and the
+native Wayland overlay comes back when its monitor goes (2026-11-10).
+
+**1.5.0** — the characters come to life, and the overlay finds a place
+in your day (2026-11-10): tapping them, their own lines and sounds,
+tag, following, greetings, moods, hours of their own; reminders, a focus
+timer, bedtime, snooze, dozing while you are away; undo, several
+characters at once, groups and alignment; named scenes with pictures and
+a schedule, shared as files, and backups. The first release with a
+Windows installer, as a preview. 1.4 reads a 1.5 config only while it
+holds nothing new to 1.4, such as a character playing tag.
+
+**1.4.0** — screen readers, a file chooser, and a command
 palette that runs actions (2026-09). Orca and other AT-SPI screen
 readers can read and operate the settings on both backends — for the
 first time: the bridge described since 0.2 had never been connected.
@@ -118,10 +143,11 @@ memory.
 
 ## Non-goals (for now)
 
-- **macOS / FreeBSD ports** — the engine assumes Linux idioms (XDG
-  paths, AT-SPI, D-Bus, wl_compositor). A port is welcome as a
-  community PR; the maintainer has no hardware to test on, so it is
-  not scheduled.
+- **A macOS port, and running on the BSDs** — the engine assumes
+  Linux idioms (XDG paths, AT-SPI, D-Bus, wl_compositor). FreeBSD
+  compiles in CI (the `cross` job) but has never been run, and macOS
+  has no backend. A port is welcome as a community PR; the maintainer
+  has no hardware to test on, so it is not scheduled.
 - **Network features** — telemetry, asset CDN, auto-update, remote
   control. animaEngine makes zero network calls and intends to keep
   it that way; see [docs/threat-model.md](docs/threat-model.md).

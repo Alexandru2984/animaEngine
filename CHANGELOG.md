@@ -6,6 +6,15 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.6.0] — 2026-11-30
+
+A release about trust. Files from elsewhere — videos, sounds, pictures,
+scenes, backups, Shimeji packs — can no longer crash the app, freeze it
+or have it ask for gigabytes of memory; files the app keeps for you are
+yours alone; and a long list of rough edges on both backends is gone.
+Windows is still a preview: tested under Wine, not yet on a real
+machine.
+
 ### Security
 
 - **A crafted MP4 video can no longer end the app.** A video of about
