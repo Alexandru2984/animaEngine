@@ -147,6 +147,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   grabbed anew as soon as they change. On Windows, where they are still
   registered once, the tab says a change applies at the next launch, as
   it already did for the desktop's portal.
+- **X11: the hide shortcut hides the overlay when pressed in edit mode.**
+  Bound to a key without a modifier — never taken from the other apps,
+  so it reaches the overlay instead — or held by another app, it did
+  nothing in edit mode, where native Wayland hid the overlay. It hides
+  it now, as there.
 - **A folder of frames named `.PNG` loads, and shares.** A frame folder
   from Windows or a camera names its pictures in capitals: dropping it
   was accepted, then loading found no frames in it, and sharing a scene
