@@ -964,7 +964,7 @@ fn flac_metadata_checked(bytes: &[u8]) -> Result<(), String> {
 struct Fields<'a>(&'a [u8]);
 
 #[cfg(feature = "audio")]
-impl Fields<'_> {
+impl<'a> Fields<'a> {
     fn u32_with(&mut self, from: fn([u8; 4]) -> u32) -> Option<usize> {
         let (head, rest) = self.0.split_first_chunk::<4>()?;
         self.0 = rest;
@@ -975,6 +975,13 @@ impl Fields<'_> {
     fn skip(&mut self, len: usize) -> Option<()> {
         self.0 = self.0.get(len..)?;
         Some(())
+    }
+
+    /// The next `len` bytes, if there are that many.
+    fn take(&mut self, len: usize) -> Option<&'a [u8]> {
+        let taken = self.0.get(..len)?;
+        self.0 = &self.0[len..];
+        Some(taken)
     }
 
     /// A picture: type, media type, description, four sizes, data.
@@ -993,7 +1000,8 @@ impl Fields<'_> {
     }
 
     /// Vorbis comments, little-endian: a vendor string, then a count of
-    /// comments, each a length and its bytes.
+    /// comments, each a length and its bytes — a picture among them
+    /// holding what it says (`embedded_picture_fits`).
     fn comments(&mut self) -> bool {
         let mut read = || -> Option<()> {
             let vendor = self.u32_with(u32::from_le_bytes)?;
@@ -1001,12 +1009,367 @@ impl Fields<'_> {
             let count = self.u32_with(u32::from_le_bytes)?;
             for _ in 0..count {
                 let len = self.u32_with(u32::from_le_bytes)?;
-                self.skip(len)?;
+                embedded_picture_fits(self.take(len)?).then_some(())?;
             }
             Some(())
         };
         read().is_some()
     }
+
+    /// Vorbis comments whose lengths, each one allocated at, fit in what
+    /// follows them, and whose pictures hold what they say. Running out
+    /// anywhere else does no harm: what reads it fails there, having
+    /// allocated nothing (an Ogg stream then skips the packet, plays on).
+    fn comments_fit(&mut self) -> bool {
+        // `None`: ran out where nothing is allocated.
+        let mut fits = || -> Option<bool> {
+            let vendor = self.u32_with(u32::from_le_bytes)?;
+            self.skip(vendor)?;
+            let count = self.u32_with(u32::from_le_bytes)?;
+            for _ in 0..count {
+                let len = self.u32_with(u32::from_le_bytes)?;
+                match self.take(len) {
+                    Some(comment) if embedded_picture_fits(comment) => {}
+                    _ => return Some(false),
+                }
+            }
+            Some(true)
+        };
+        fits().unwrap_or(true)
+    }
+
+    /// A picture whose media type, description and data, each allocated
+    /// at the length it gives, fit in what follows them.
+    fn picture_fits(&mut self) -> bool {
+        let mut fits = || -> Option<bool> {
+            self.skip(4)?;
+            // The media type, then the description.
+            for _ in 0..2 {
+                if !self.allocated_fits(u32::from_be_bytes)? {
+                    return Some(false);
+                }
+            }
+            self.skip(16)?;
+            self.allocated_fits(u32::from_be_bytes)
+        };
+        fits().unwrap_or(true)
+    }
+
+    /// A length and what it says follows: whether that much does (and is
+    /// skipped); `None` when the length itself is cut short.
+    fn allocated_fits(&mut self, from: fn([u8; 4]) -> u32) -> Option<bool> {
+        let len = self.u32_with(from)?;
+        Some(self.skip(len).is_some())
+    }
+
+    /// ID3v2 frames as symphonia reads them, after the tag header: past an
+    /// extended header, each with an id of capitals and digits — anything
+    /// else is the padding — and a size no larger than what follows it.
+    fn id3_frames_fit(&mut self, major: u8, flags: u8) -> bool {
+        // An extended header symphonia cannot read fails the tag there.
+        if major >= 3 && flags & 0x40 != 0 && self.id3_extended(major).is_none() {
+            return true;
+        }
+        let (id_len, header_len) = if major == 2 { (3, 6) } else { (4, 10) };
+        loop {
+            let Some(header) = self.0.get(..header_len) else {
+                return true;
+            };
+            let id = &header[..id_len];
+            if !id
+                .iter()
+                .all(|b| b.is_ascii_digit() || b.is_ascii_uppercase())
+            {
+                return true;
+            }
+            let size = match major {
+                2 => u32::from_be_bytes([0, header[3], header[4], header[5]]),
+                3 => u32::from_be_bytes([header[4], header[5], header[6], header[7]]),
+                _ => syncsafe([header[4], header[5], header[6], header[7]]),
+            };
+            self.0 = &self.0[header_len..];
+            if self.skip(size as usize).is_none() {
+                return false;
+            }
+        }
+    }
+
+    /// Past an ID3v2.3 or v2.4 extended header, read as symphonia reads
+    /// it; `None` where symphonia's read fails.
+    fn id3_extended(&mut self, major: u8) -> Option<()> {
+        if major == 3 {
+            let size = self.u32_with(u32::from_be_bytes)?;
+            let (flags, rest) = self.0.split_first_chunk::<2>()?;
+            self.0 = rest;
+            let crc = u16::from_be_bytes(*flags) & 0x8000 != 0;
+            self.skip(4)?;
+            match size {
+                6 => {}
+                10 if crc => self.skip(4)?,
+                10 => {}
+                _ => return None,
+            }
+            return Some(());
+        }
+        self.skip(4)?;
+        let (&[count, flags], rest) = self.0.split_first_chunk::<2>()?;
+        self.0 = rest;
+        if count != 1 {
+            return None;
+        }
+        // Is an update, a CRC, restrictions: each a length byte, as
+        // symphonia wants it, and what follows it.
+        for (bit, len, data) in [(0x40, 1, 0), (0x20, 5, 5), (0x10, 1, 1)] {
+            if flags & bit != 0 {
+                let (&[said], rest) = self.0.split_first_chunk::<1>()?;
+                self.0 = rest;
+                if said != len {
+                    return None;
+                }
+                self.skip(data)?;
+            }
+        }
+        Some(())
+    }
+}
+
+/// Whether a Vorbis comment holding a picture — `METADATA_BLOCK_PICTURE=`
+/// and a FLAC picture block in base64 — holds what the block's fields say:
+/// symphonia decodes it and reads it as a picture block, allocating as one
+/// (`Fields::picture_fits`); a 4 KB Vorbis file whose comment was honest
+/// asked for 4 GiB that way. Read as symphonia reads it: the bytes as
+/// UTF-8, lossily, the key up to the first `=`, in any case. Any other
+/// comment holds no picture.
+#[cfg(feature = "audio")]
+fn embedded_picture_fits(comment: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(comment);
+    let Some((key, value)) = text.split_once('=') else {
+        return true;
+    };
+    if key.to_lowercase() != "metadata_block_picture" {
+        return true;
+    }
+    base64_decoded(value).is_none_or(|block| Fields(&block).picture_fits())
+}
+
+/// RFC 4648 base64 as symphonia decodes a picture comment: the padding at
+/// the end trimmed, groups of four symbols, a last group of two or three.
+/// A symbol outside the alphabet, or a last group of one, and it is none.
+#[cfg(feature = "audio")]
+fn base64_decoded(encoded: &str) -> Option<Vec<u8>> {
+    let value = |symbol: u8| match symbol {
+        b'A'..=b'Z' => Some(symbol - b'A'),
+        b'a'..=b'z' => Some(symbol - b'a' + 26),
+        b'0'..=b'9' => Some(symbol - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    };
+    let symbols = encoded.trim_end_matches('=').as_bytes();
+    let mut decoded = Vec::with_capacity(symbols.len() / 4 * 3 + 2);
+    for group in symbols.chunks(4) {
+        let mut v = [0u8; 4];
+        for (slot, &symbol) in v.iter_mut().zip(group) {
+            *slot = value(symbol)?;
+        }
+        let bytes = [
+            (v[0] << 2) | (v[1] >> 4),
+            ((v[1] & 0x0F) << 4) | (v[2] >> 2),
+            ((v[2] & 0x03) << 6) | v[3],
+        ];
+        match group.len() {
+            1 => return None,
+            n => decoded.extend_from_slice(&bytes[..n - 1]),
+        }
+    }
+    Some(decoded)
+}
+
+/// Whether every ID3v2 frame in `bytes` fits in what is left of its tag:
+/// symphonia allocates a frame at the size it says — up to 4 GiB in v2.3 —
+/// before it reads it, and an 82-byte MP3 asked for 4 GiB, as the FLAC
+/// picture above did. A frame larger than its tag fails symphonia's read
+/// and the whole decode anyway, so nothing that loaded is refused. Every
+/// `ID3` is looked at, as the probe reads a tag wherever it finds one, and
+/// its frames are walked as symphonia walks them.
+#[cfg(feature = "audio")]
+fn id3_frames_checked(bytes: &[u8]) -> Result<(), String> {
+    let mut from = 0;
+    while let Some(found) = bytes[from..].windows(3).position(|w| w == b"ID3") {
+        let at = from + found;
+        from = at + 1;
+        let Some(&[major, minor, flags, a, b, c, d]) = bytes.get(at + 3..at + 10) else {
+            break;
+        };
+        // What symphonia refuses before it reads a frame.
+        if !(2..=4).contains(&major) || minor == 0xFF || (major == 2 && flags & 0x40 != 0) {
+            continue;
+        }
+        let size = syncsafe([a, b, c, d]) as usize;
+        let start = at + 10;
+        // Cut short where the file ends: what the reader has to read.
+        let raw = &bytes[start.min(bytes.len())..start.saturating_add(size).min(bytes.len())];
+        // Before v2.4 an unsynchronised tag is read with each 0x00 after
+        // a 0xFF dropped (symphonia's `UnsyncStream`).
+        let tag: std::borrow::Cow<'_, [u8]> = if flags & 0x80 != 0 && major < 4 {
+            let mut kept = Vec::with_capacity(raw.len());
+            let mut last = 0;
+            for &byte in raw {
+                if !(last == 0xFF && byte == 0) {
+                    kept.push(byte);
+                }
+                last = byte;
+            }
+            kept.into()
+        } else {
+            raw.into()
+        };
+        if !Fields(&tag).id3_frames_fit(major, flags) {
+            return Err("ID3 tag says more than it holds (a frame)".into());
+        }
+    }
+    Ok(())
+}
+
+/// A 28-bit ID3 size, seven bits a byte.
+#[cfg(feature = "audio")]
+fn syncsafe(bytes: [u8; 4]) -> u32 {
+    bytes
+        .iter()
+        .fold(0, |n, &byte| (n << 7) | u32::from(byte & 0x7F))
+}
+
+/// Whether the header packets in `bytes`' Ogg pages hold what their
+/// lengths say: symphonia allocates each Vorbis or Opus comment, and an
+/// Ogg FLAC picture's fields, at the length the packet gives — up to 4 GiB
+/// — before it reads them; a 4 KB Vorbis file asked for 4 GiB. Only such
+/// a length is refused: past what follows it, its read fails. The pages
+/// are the ones symphonia takes — a version-0 header, its checksum right,
+/// looked for again past one that is not — and the packets are put back
+/// together by stream as its logical streams do.
+#[cfg(feature = "audio")]
+fn ogg_headers_checked(bytes: &[u8]) -> Result<(), String> {
+    #[derive(Default)]
+    struct Stream {
+        partial: Vec<u8>,
+        flac: Option<bool>,
+    }
+    let mut streams: std::collections::HashMap<u32, Stream> = Default::default();
+    let mut from = 0;
+    while let Some(found) = bytes[from..].windows(4).position(|w| w == b"OggS") {
+        let at = from + found;
+        let Some(header) = bytes.get(at..at + 27) else {
+            break;
+        };
+        if header[4] != 0 || header[5] & 0xF8 != 0 {
+            from = at + 27;
+            continue;
+        }
+        let table_at = at + 27;
+        let Some(table) = bytes.get(table_at..table_at + usize::from(header[26])) else {
+            break;
+        };
+        let body_at = table_at + table.len();
+        let body_len = table
+            .iter()
+            .map(|&lacing| usize::from(lacing))
+            .sum::<usize>();
+        let Some(body) = bytes.get(body_at..body_at + body_len) else {
+            break;
+        };
+        let said = u32::from_le_bytes([header[22], header[23], header[24], header[25]]);
+        if ogg_crc(&bytes[at..body_at], body) != said {
+            from = at + 4;
+            continue;
+        }
+        from = body_at + body_len;
+
+        let serial = u32::from_le_bytes([header[14], header[15], header[16], header[17]]);
+        let continued = header[5] & 0x01 != 0;
+        let stream = streams.entry(serial).or_default();
+        // A page that does not continue a packet drops one in progress; a
+        // continuation with none drops its first, incomplete packet.
+        if !continued {
+            stream.partial.clear();
+        }
+        let mut dropping = continued && stream.partial.is_empty();
+        let mut segment_at = 0;
+        for &lacing in table {
+            let segment = &body[segment_at..segment_at + usize::from(lacing)];
+            segment_at += segment.len();
+            if !dropping {
+                stream.partial.extend_from_slice(segment);
+            }
+            if lacing < 255 {
+                if !dropping {
+                    let packet = std::mem::take(&mut stream.partial);
+                    if !ogg_header_fits(&packet, &mut stream.flac) {
+                        return Err("Ogg comment header says more than it holds".into());
+                    }
+                }
+                dropping = false;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// One Ogg packet, as symphonia maps it: a Vorbis or Opus comment header,
+/// or after an Ogg FLAC stream's first packet, a metadata block. `flac`
+/// says which kind of stream, from its first packet.
+#[cfg(feature = "audio")]
+fn ogg_header_fits(packet: &[u8], flac: &mut Option<bool>) -> bool {
+    let first = flac.is_none();
+    let is_flac = *flac.get_or_insert_with(|| packet.starts_with(b"\x7FFLAC"));
+    if let Some(comments) = packet
+        .strip_prefix(b"\x03vorbis")
+        .or_else(|| packet.strip_prefix(b"OpusTags"))
+    {
+        return Fields(comments).comments_fit();
+    }
+    if is_flac && !first {
+        let body = packet.get(4..).unwrap_or_default();
+        return match packet.first().map(|kind| kind & 0x7F) {
+            Some(4) => Fields(body).comments_fit(),
+            Some(6) => Fields(body).picture_fits(),
+            _ => true,
+        };
+    }
+    true
+}
+
+/// The Ogg page checksum: CRC-32, polynomial 0x04C11DB7, not reflected,
+/// over the page with its own checksum field taken as zero.
+#[cfg(feature = "audio")]
+fn ogg_crc(header: &[u8], body: &[u8]) -> u32 {
+    const TABLE: [u32; 256] = {
+        let mut table = [0; 256];
+        let mut i = 0;
+        while i < 256 {
+            let mut crc = (i as u32) << 24;
+            let mut bit = 0;
+            while bit < 8 {
+                crc = if crc & 0x8000_0000 != 0 {
+                    (crc << 1) ^ 0x04C1_1DB7
+                } else {
+                    crc << 1
+                };
+                bit += 1;
+            }
+            table[i] = crc;
+            i += 1;
+        }
+        table
+    };
+    let zeroed = [0; 4];
+    header[..22]
+        .iter()
+        .chain(&zeroed)
+        .chain(&header[26..])
+        .chain(body)
+        .fold(0, |crc, &byte| {
+            (crc << 8) ^ TABLE[usize::from((crc >> 24) as u8 ^ byte)]
+        })
 }
 
 /// Fuzz entry point: one sound decoded as the app would, from `root`
@@ -1038,6 +1401,8 @@ fn load_sound(root: &std::path::Path, rel: &str) -> Result<Cached, String> {
     let bytes = crate::util::read_capped(&resolved, MAX_SOUND_BYTES)
         .map_err(|e| format!("sound unreadable: {e}"))?;
     flac_metadata_checked(&bytes)?;
+    id3_frames_checked(&bytes)?;
+    ogg_headers_checked(&bytes)?;
     // The decoders panic on some files rather than return an error: an
     // MP3 whose one frame is a Xing header made rodio size a buffer from
     // zero channels, a divide by zero on the UI thread (BUG-002). Isolated,
@@ -1502,6 +1867,189 @@ mod host_tests {
         bad.extend_from_slice(b"fLaC");
         bad.extend(block(6, true, &lying));
         assert!(flac_metadata_checked(&bad).is_err());
+    }
+
+    /// An ID3v2.3 frame that says it is 4 GiB long, in an 82-byte MP3, and
+    /// a Vorbis or an Opus comment that says the same, in Ogg files of a
+    /// few KB: symphonia allocates what each says before it reads it, as
+    /// with the FLAC picture above. Refused before decoding; a real Ogg
+    /// still loads.
+    #[cfg(feature = "audio")]
+    #[test]
+    fn tags_that_say_more_than_they_hold_are_refused() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/audio");
+        for (file, what) in [
+            ("id3-frame-4g.mp3", "ID3"),
+            ("vorbis-comment-4g.ogg", "Ogg comment"),
+            ("opus-comment-4g.ogg", "Ogg comment"),
+            // The comment's own length honest, the cover in it not.
+            ("vorbis-picture-4g.ogg", "Ogg comment"),
+        ] {
+            let err = match load_sound(&root, file) {
+                Ok(_) => panic!("{file} loaded"),
+                Err(e) => e,
+            };
+            assert!(
+                err.contains(what) && err.contains("more than it holds"),
+                "{file}: {err}"
+            );
+        }
+        assert!(load_sound(&root, "tone.ogg").is_ok());
+    }
+
+    /// The ID3 and Ogg checks alone: what symphonia reads is walked as it
+    /// walks it, and only a length past what follows it is refused.
+    #[cfg(feature = "audio")]
+    #[test]
+    fn tag_lengths_are_checked_as_symphonia_reads_them() {
+        // ID3v2: a tag holding `body`, its header saying `major`, `flags`.
+        let tag = |major: u8, flags: u8, body: &[u8]| {
+            let n = body.len() as u32;
+            let size = [n >> 21, n >> 14, n >> 7, n].map(|part| (part & 0x7F) as u8);
+            [b"ID3".as_slice(), &[major, 0, flags], &size, body].concat()
+        };
+        let frame = |id: &[u8], size: &[u8], data: &[u8]| {
+            let flags: &[u8] = if id.len() == 4 { &[0, 0] } else { &[] };
+            [id, size, flags, data].concat()
+        };
+        let exact = frame(b"TIT2", &5u32.to_be_bytes(), b"\0abcd");
+        let over = frame(b"TIT2", &6u32.to_be_bytes(), b"\0abcd");
+        let honest = [
+            exact.clone(),
+            frame(b"TPE1", &3u32.to_be_bytes(), b"\0xy"),
+            vec![0; 20],
+        ];
+        assert!(id3_frames_checked(&tag(3, 0, &honest.concat())).is_ok());
+        assert!(id3_frames_checked(&tag(3, 0, &exact)).is_ok());
+        assert!(id3_frames_checked(&tag(3, 0, &over)).is_err());
+        // Wherever the probe would find it.
+        let late = [b"bytes before it".as_slice(), &tag(3, 0, &over)].concat();
+        assert!(id3_frames_checked(&late).is_err());
+        // v2.4 sizes are syncsafe: 0x7F7F7F7F is 256 MiB.
+        let v24 = frame(b"TIT2", &[0x7F; 4], b"\0abcd");
+        assert!(id3_frames_checked(&tag(4, 0, &exact)).is_ok());
+        assert!(id3_frames_checked(&tag(4, 0, &v24)).is_err());
+        // v2.2: three-letter ids, 24-bit sizes, no flags.
+        assert!(id3_frames_checked(&tag(2, 0, &frame(b"TT2", &[0, 0, 3], b"\0ab"))).is_ok());
+        assert!(id3_frames_checked(&tag(2, 0, &frame(b"TT2", &[0xFF; 3], b"\0ab"))).is_err());
+        // Past an extended header: v2.3's of six bytes, v2.4's with a CRC.
+        let ext23 = [[0, 0, 0, 6, 0, 0, 0, 0, 0, 0].as_slice(), &over].concat();
+        assert!(id3_frames_checked(&tag(3, 0x40, &ext23)).is_err());
+        let ext24 = [[0, 0, 0, 12, 1, 0x20, 5, 0, 0, 0, 0, 0].as_slice(), &v24].concat();
+        assert!(id3_frames_checked(&tag(4, 0x40, &ext24)).is_err());
+        // Unsynchronised before v2.4: four bytes as stored, three as read.
+        let unsync = frame(b"TIT2", &4u32.to_be_bytes(), &[0, 0xFF, 0, b'a']);
+        assert!(id3_frames_checked(&tag(3, 0, &unsync)).is_ok());
+        assert!(id3_frames_checked(&tag(3, 0x80, &unsync)).is_err());
+        // Padding, a header cut short, three letters and no tag: nothing.
+        assert!(id3_frames_checked(&tag(3, 0, &[0; 30])).is_ok());
+        assert!(id3_frames_checked(b"ID3\x03\x00\x00\x00\x00\x01").is_ok());
+        assert!(id3_frames_checked(b"an ID3 in the middle").is_ok());
+
+        // Ogg: a page of segments `lacing` holding `body`, checksum right.
+        let page = |serial: u32, continued: bool, lacing: &[u8], body: &[u8]| {
+            let mut header = b"OggS\0".to_vec();
+            header.push(u8::from(continued));
+            header.extend_from_slice(&[0; 8]); // granule position
+            header.extend_from_slice(&serial.to_le_bytes());
+            header.extend_from_slice(&[0; 8]); // sequence, checksum
+            header.push(lacing.len() as u8);
+            header.extend_from_slice(lacing);
+            let crc = ogg_crc(&header, body);
+            header[22..26].copy_from_slice(&crc.to_le_bytes());
+            [header, body.to_vec()].concat()
+        };
+        let one = |serial: u32, packet: &[u8]| page(serial, false, &[packet.len() as u8], packet);
+        let comments = |vendor: usize, len: u32, held: usize| {
+            let mut c = b"\x03vorbis".to_vec();
+            c.extend_from_slice(&(vendor as u32).to_le_bytes());
+            c.extend(std::iter::repeat_n(b'v', vendor));
+            c.extend_from_slice(&1u32.to_le_bytes());
+            c.extend_from_slice(&len.to_le_bytes());
+            c.extend(std::iter::repeat_n(b'x', held));
+            c
+        };
+        assert!(ogg_headers_checked(&one(1, &comments(3, 10, 10))).is_ok());
+        let lying = comments(3, 0xFFFF_FFF0, 10);
+        assert!(ogg_headers_checked(&one(1, &lying)).is_err());
+        // A page whose checksum is wrong is not read, by symphonia either.
+        let mut broken = one(1, &lying);
+        broken[22] ^= 1;
+        assert!(ogg_headers_checked(&broken).is_ok());
+        // Fewer comments than counted fails a read that allocated nothing.
+        let mut short = comments(3, 2, 2);
+        short[14..18].copy_from_slice(&1000u32.to_le_bytes());
+        assert!(ogg_headers_checked(&one(1, &short)).is_ok());
+        // Opus's comment header is read the same way.
+        let opus = [b"OpusTags".as_slice(), &lying[7..]].concat();
+        assert!(ogg_headers_checked(&one(2, &opus)).is_err());
+        // Over two pages, the length on the second, another stream's page
+        // in between: put back together as symphonia does.
+        let split = comments(300, 0xFFFF_FFF0, 2);
+        let (head, tail) = split.split_at(255);
+        let second = page(7, true, &[tail.len() as u8], tail);
+        let pages = [
+            page(7, false, &[255], head),
+            one(8, &comments(3, 1, 1)),
+            second.clone(),
+        ];
+        assert!(ogg_headers_checked(&pages.concat()).is_err());
+        // The second alone continues nothing: dropped, as symphonia drops it.
+        assert!(ogg_headers_checked(&second).is_ok());
+        // Ogg FLAC: after its first packet, a picture block that lies.
+        let first = b"\x7FFLAC\x01\x00\x00\x01fLaC".as_slice();
+        let picture = [
+            [0x86, 0, 0, 0].as_slice(),
+            &[0; 4],
+            &0xFFFF_FFF0u32.to_be_bytes(),
+        ]
+        .concat();
+        assert!(ogg_headers_checked(&[one(3, first), one(3, &picture)].concat()).is_err());
+        // The same packet in a stream that is not FLAC is no picture.
+        let vorbis = one(4, &comments(3, 1, 1));
+        assert!(ogg_headers_checked(&[vorbis, one(4, &picture)].concat()).is_ok());
+
+        // A cover in a comment, base64: its media type 4 GiB long, then
+        // one that holds what it says.
+        const LYING: &str = "AAAAA/////BpbWFnZS9wbmc=";
+        const HONEST: &str = "AAAAAwAAAAlpbWFnZS9wbmcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIBAg==";
+        let with = |comment: &str| {
+            let mut c = b"\x03vorbis".to_vec();
+            c.extend_from_slice(&0u32.to_le_bytes());
+            c.extend_from_slice(&1u32.to_le_bytes());
+            c.extend_from_slice(&(comment.len() as u32).to_le_bytes());
+            c.extend_from_slice(comment.as_bytes());
+            one(5, &c)
+        };
+        for key in [
+            "METADATA_BLOCK_PICTURE",
+            "metadata_block_picture",
+            "METADATA_BLOC\u{212A}_PICTURE",
+        ] {
+            assert!(
+                ogg_headers_checked(&with(&format!("{key}={LYING}"))).is_err(),
+                "{key}"
+            );
+        }
+        assert!(ogg_headers_checked(&with(&format!("METADATA_BLOCK_PICTURE={HONEST}"))).is_ok());
+        // Not base64, or another key: no picture is read.
+        assert!(ogg_headers_checked(&with(&format!("METADATA_BLOCK_PICTURE=!{LYING}"))).is_ok());
+        assert!(ogg_headers_checked(&with(&format!("COVER={LYING}"))).is_ok());
+        assert_eq!(base64_decoded("TWFu").as_deref(), Some(b"Man".as_slice()));
+        assert_eq!(base64_decoded("TWE=").as_deref(), Some(b"Ma".as_slice()));
+        assert_eq!(base64_decoded("TQ").as_deref(), Some(b"M".as_slice()));
+        assert_eq!(base64_decoded("TWFuT"), None);
+        // In a native FLAC's comment block too.
+        let comment = format!("METADATA_BLOCK_PICTURE={LYING}");
+        let mut block = 0u32.to_le_bytes().to_vec();
+        block.extend_from_slice(&1u32.to_le_bytes());
+        block.extend_from_slice(&(comment.len() as u32).to_le_bytes());
+        block.extend_from_slice(comment.as_bytes());
+        let mut flac = b"fLaC".to_vec();
+        flac.push(0x84);
+        flac.extend_from_slice(&(block.len() as u32).to_be_bytes()[1..]);
+        flac.extend_from_slice(&block);
+        assert!(flac_metadata_checked(&flac).is_err());
     }
 
     /// A script naming a new missing sound each call: every failure

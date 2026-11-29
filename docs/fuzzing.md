@@ -115,9 +115,15 @@ which symphonia allocates before reading — `load_sound` checks FLAC
 metadata now (`flac_metadata_checked`). After the fixes: `video_decode`
 1.26 million runs and `audio_decode` 1.24 million, nothing;
 `rhai_script` 140 thousand and `scene_import` 2.2 million in 90 s each,
-nothing. symphonia allocates at file-given lengths elsewhere too (Vorbis
-comments in Ogg, ID3 frames): not found by these runs, and not guarded;
-an out-of-process decoder would close all of them. To repeat one:
+nothing. symphonia allocates at file-given lengths elsewhere too, where
+fuzzing seldom gets (an Ogg page carries a checksum). Made by hand and
+replayed through `audio_decode`, each asked for 4 GiB: an 82-byte MP3
+whose ID3v2.3 frame said so, Ogg Vorbis and Opus comments saying so, and
+a cover in a Vorbis comment (`METADATA_BLOCK_PICTURE`) whose media type
+did. `load_sound` checks those too now (`id3_frames_checked`,
+`ogg_headers_checked`), walking tags and pages as symphonia does. Others
+may remain; an out-of-process decoder would close all of them. To
+repeat one:
 
 ```bash
 cargo +nightly fuzz run scene_file_read -- -max_total_time=1800 -rss_limit_mb=2048

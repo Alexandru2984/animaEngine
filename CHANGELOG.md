@@ -13,6 +13,12 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the decoder set aside that much before reading it — enough to end the
   app on a machine with little memory. FLAC metadata is now checked
   against what the file holds before it is decoded. Found by fuzzing.
+- **Nor can a crafted MP3 or Ogg sound.** An 82-byte MP3 whose tag said
+  one of its fields was 4 GB long did the same, and so did Ogg Vorbis
+  and Opus files of a few kilobytes whose comments, or the cover picture
+  in one, said so. Those lengths are now checked against what the file
+  holds before it is decoded; a Vorbis file whose comments say more than
+  it holds is refused, rather than played without them.
 - **A crafted MP4 can no longer freeze the app for a minute.** A video
   of under a kilobyte whose data-reference list sent the MP4 reader
   back over the same entry, a hundred million times over, held the
