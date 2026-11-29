@@ -29,6 +29,7 @@
 //! it, and the next attempt claims.
 
 use crate::event::AnimaEvent;
+use crate::util::wide;
 use std::time::{Duration, Instant};
 use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, ERROR_ALREADY_EXISTS, HANDLE, WAIT_OBJECT_0,
@@ -232,11 +233,6 @@ impl Drop for Instance {
             CloseHandle(self.mutex);
         }
     }
-}
-
-/// UTF-16, NUL-terminated, for the `W` APIs.
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 #[cfg(test)]

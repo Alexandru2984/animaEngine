@@ -18,6 +18,7 @@
 
 use crate::event::AnimaEvent;
 use crate::tray_menu::{Entry, ACTIVATE, TITLE};
+use crate::util::wide;
 use std::cell::RefCell;
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -320,11 +321,6 @@ fn send(event: AnimaEvent) {
             let _ = state.proxy.send_event(event);
         }
     });
-}
-
-/// UTF-16, NUL-terminated, for the `W` APIs.
-fn wide(s: &str) -> Vec<u16> {
-    s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 /// Copy `s` into a fixed UTF-16 buffer, truncated and NUL-terminated.

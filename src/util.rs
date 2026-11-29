@@ -374,6 +374,12 @@ pub fn fallback_scoped_dir(suffix: &str) -> PathBuf {
     dir
 }
 
+/// UTF-16, NUL-terminated, for the Win32 `W` functions.
+#[cfg(windows)]
+pub(crate) fn wide(s: &str) -> Vec<u16> {
+    s.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
 /// mkdir(0700) + lstat verification: the path is a real directory (not
 /// a symlink), owned by `uid`, with no group/other permission bits.
 /// Returns `false` on any failure — the caller picks a different path.
@@ -399,6 +405,15 @@ fn create_and_verify_private_dir(path: &Path, uid: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One encoder for the tray, the single-instance names and the `Run`
+    /// key: UTF-16 with surrogate pairs, one NUL at the end.
+    #[cfg(windows)]
+    #[test]
+    fn win_wide_is_utf16_with_one_nul() {
+        assert_eq!(wide(""), [0]);
+        assert_eq!(wide("aé😀"), [0x61, 0xE9, 0xD83D, 0xDE00, 0]);
+    }
 
     /// A bounded read takes a file up to its cap and refuses one past it,
     /// whatever its size said before.

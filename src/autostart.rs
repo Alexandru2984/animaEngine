@@ -274,6 +274,7 @@ fn entry(exec: &str) -> String {
 #[cfg(windows)]
 mod windows_run {
     use crate::error::{AnimaError, Result};
+    use crate::util::wide;
     use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{
         RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ,
@@ -281,10 +282,6 @@ mod windows_run {
 
     const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const VALUE: &str = "animaEngine";
-
-    fn wide(s: &str) -> Vec<u16> {
-        s.encode_utf16().chain([0]).collect()
-    }
 
     /// On when the value starts this program: one left by a copy since
     /// moved — a portable ZIP unpacked elsewhere — starts nothing, and the
