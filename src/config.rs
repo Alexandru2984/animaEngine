@@ -184,6 +184,7 @@ impl Default for AppConfig {
 /// and writes the same — what was set aside or unknown comes back where
 /// it was, every round, and nothing grows.
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_config_round_trip(text: &str) {
     let Ok((first, _)) = AppConfig::decode_config_str(text) else {
         return;

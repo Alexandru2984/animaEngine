@@ -301,6 +301,7 @@ fn decode(
 /// type by name and content, the dimension check, the decode. Not the
 /// frame cache: a fuzz run would fill the real one. Never panics.
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_content_sniff(dir: &Path, name: &str, bytes: &[u8]) {
     let path = dir.join(name);
     if std::fs::write(&path, bytes).is_err() {
@@ -328,6 +329,7 @@ pub fn fuzz_content_sniff(dir: &Path, name: &str, bytes: &[u8]) {
 /// reports. Not the frame cache. Never panics.
 #[cfg(unix)]
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_folder_drop(dir: &Path, ops: &[u8]) {
     let folder = dir.join("drop");
     let _ = fs::remove_dir_all(&folder);

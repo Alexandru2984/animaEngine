@@ -562,6 +562,7 @@ fn read_capped_utf8(path: &Path) -> Result<String, Msg> {
 /// `shimeji_xml` fuzz target can assert panic-freedom on adversarial
 /// markup; not part of any supported API.
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_parse_actions(xml: &str) {
     let _ = parse_actions(xml);
 }

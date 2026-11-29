@@ -148,6 +148,12 @@ artifact.
    `fuzz_target!` calling the function under test.
 4. Document the invariant in this file's table at the top.
 
+A target calls the app's public API where it can. An entry point of its
+own (`fuzz_*`, `#[doc(hidden)]`) goes behind `#[cfg(fuzzing)]` —
+cargo-fuzz sets it for every crate it builds — so it is not compiled
+into the app (`#[cfg(any(test, fuzzing))]` when a unit test calls it
+too). Every `fuzz_*` is gated so since the audit (DEAD-001).
+
 Keep the harness tiny — call the function and discard the result.
 Anything fancier (assertions, custom validation) belongs in the
 function's own unit tests; fuzz targets exist solely to catch

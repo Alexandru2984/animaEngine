@@ -498,6 +498,7 @@ pub fn import(file: &Path, into: &Path) -> Result<Imported> {
 /// pictures decoded. Exposed only for the `scene_file_read` fuzz target;
 /// not part of any supported API.
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_read(data: &[u8]) {
     let Ok(entries) = zip::read(data, MAX_ENTRIES) else {
         return;

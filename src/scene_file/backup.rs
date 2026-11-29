@@ -242,6 +242,7 @@ pub struct Restored {
 /// For `super::fuzz_read`: a backup's manifest parsed and each scene in
 /// it tidied, as a restore would.
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_manifest(text: &str) {
     if let Ok((_config, scenes)) = read_manifest(text) {
         for mut scene in scenes {
@@ -252,6 +253,7 @@ pub fn fuzz_manifest(text: &str) {
 
 /// For `super::fuzz_read`.
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_thumb_index(name: &str) -> Option<usize> {
     thumb_index(name)
 }

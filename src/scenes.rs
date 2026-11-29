@@ -157,6 +157,7 @@ pub(crate) fn scene_text(saved: &SavedScene, over: Option<&str>) -> Result<Strin
 /// the same out, keeps every key a scene does not read as it was, and
 /// saved over again is not changed.
 #[doc(hidden)]
+#[cfg(any(test, fuzzing))]
 pub fn fuzz_scene_save_over(text: &str) {
     let Ok(table) = text.parse::<toml::Table>() else {
         return;

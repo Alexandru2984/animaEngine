@@ -86,6 +86,7 @@ pub const WHITE: [u8; 3] = [255, 255, 255];
 /// sound path, a line with placeholders — over one arbitrary string.
 /// Exposed only for the `small_parsers` fuzz target.
 #[doc(hidden)]
+#[cfg(fuzzing)]
 pub fn fuzz_small_parsers(text: &str) {
     let _ = parse_colour(text);
     let minute = crate::schedule::parse_hhmm(text);
