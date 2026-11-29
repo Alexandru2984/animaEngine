@@ -801,6 +801,37 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// More track fragments than samples: `mp4` 0.14 takes a fragmented
+    /// sample for a sync sample by `id % (samples / fragments)`, a
+    /// division by zero from the second sample on.
+    #[test]
+    fn more_fragments_than_samples_is_refused_not_a_panic() {
+        let dir = scratch("traf_many");
+        let bad = edited_mp4(&dir, "trafs.mp4", |b| {
+            let mut trex = be32(0).to_vec(); // version + flags
+            trex.extend(be32(1)); // track_id
+            trex.extend(be32(1)); // default_sample_description_index
+            trex.extend(be32(1)); // default_sample_duration
+            trex.extend(be32(0)); // default_sample_size
+            trex.extend(be32(0)); // default_sample_flags
+            into_moov(b, &mp4_box(b"mvex", &mp4_box(b"trex", &trex)));
+            // Two samples of ten bytes, then two fragments of none.
+            let mut run = be32(2).to_vec();
+            run.extend(be32(10));
+            run.extend(be32(10));
+            b.extend(moof(0x0000_0200, &run));
+            b.extend(moof(0, &be32(0)));
+            b.extend(moof(0, &be32(0)));
+        });
+        match load_within(&bad, 20) {
+            Ok(Err(AnimaError::VideoDecode(m))) => {
+                assert!(m.contains("more fragments than samples"), "refused as {m}")
+            }
+            other => panic!("more fragments than samples: {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A time table covering fewer samples than the clip has: the samples
     /// it covers still play, where the rest used to panic.
     #[test]
