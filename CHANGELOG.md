@@ -19,6 +19,12 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   in one, said so. Those lengths are now checked against what the file
   holds before it is decoded; a Vorbis file whose comments say more than
   it holds is refused, rather than played without them.
+- **A crafted MP4 sound can no longer end the app.** An M4A of under 2 KB
+  whose sample table said it had four billion entries made the decoder
+  set aside 64 GB for them before reading one; no machine had that, and
+  the app ended. An MP4's tables and sizes are now checked against what
+  the file holds before its sound is decoded — the sound of a video
+  dropped in as a sprite, which a behavior script can play, included.
 - **A crafted MP4 can no longer freeze the app for a minute.** A video
   of under a kilobyte whose data-reference list sent the MP4 reader
   back over the same entry, a hundred million times over, held the

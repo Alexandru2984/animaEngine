@@ -1338,6 +1338,223 @@ fn ogg_header_fits(packet: &[u8], flac: &mut Option<bool>) -> bool {
     true
 }
 
+/// Whether what symphonia's MP4 reader allocates by holds what it says.
+/// Its sample tables reserve room for the count they give before reading
+/// an entry — a 1607-byte M4A whose chunk table said four billion entries
+/// asked for 64 GiB, which failed and ended the process on a 30 GB
+/// machine — a sample is read into a buffer of the size its table gives,
+/// and a handler's name or an iTunes tag is read whole at the length its
+/// box says. Only a count or a size past the end of the file is refused:
+/// its read fails anyway. The boxes are walked as symphonia walks them,
+/// which does not hold a box to its parent: from each `ftyp`, where the
+/// probe starts the reader, and from the file's start, where playback
+/// reads the fragments. A file without `ftyp` is not read as an MP4.
+#[cfg(feature = "audio")]
+fn mp4_tables_checked(bytes: &[u8]) -> Result<(), String> {
+    let mut starts = Vec::new();
+    let mut from = 0;
+    while let Some(found) = bytes[from..].windows(4).position(|w| w == b"ftyp") {
+        let at = from + found;
+        from = at + 1;
+        if at >= 4 {
+            starts.push(at as u64 - 4);
+        }
+    }
+    if starts.is_empty() {
+        return Ok(());
+    }
+    starts.push(0);
+    let mut walk = Mp4Walk { bytes, boxes: 0 };
+    for start in starts {
+        walk.boxes_in(start, bytes.len() as u64, Mp4Parent::Other, 0)?;
+    }
+    Ok(())
+}
+
+/// The walk [`mp4_tables_checked`] makes, and how many boxes it has seen.
+#[cfg(feature = "audio")]
+struct Mp4Walk<'a> {
+    bytes: &'a [u8],
+    boxes: u32,
+}
+
+/// What the boxes being walked are inside of.
+#[cfg(feature = "audio")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mp4Parent {
+    /// `ilst`: each child an item.
+    List,
+    /// An `ilst` item: its `data`, `name` and `mean` are read whole.
+    Item,
+    Other,
+}
+
+#[cfg(feature = "audio")]
+impl Mp4Walk<'_> {
+    /// More boxes than a sound has, in all the walks together; few enough
+    /// to walk in milliseconds.
+    const MAX_BOXES: u32 = 100_000;
+    /// Deeper than symphonia reads (`moov/udta/meta/ilst/©nam/data` is 6).
+    const MAX_DEPTH: u32 = 16;
+
+    fn refused(what: &str) -> Result<(), String> {
+        Err(format!("MP4 says more than the file holds ({what})"))
+    }
+
+    fn u32_at(&self, at: u64) -> Option<u64> {
+        let at = usize::try_from(at).ok()?;
+        let bytes = self.bytes.get(at..at.checked_add(4)?)?;
+        Some(u64::from(u32::from_be_bytes([
+            bytes[0], bytes[1], bytes[2], bytes[3],
+        ])))
+    }
+
+    fn len(&self) -> u64 {
+        self.bytes.len() as u64
+    }
+
+    /// The boxes from `at` to `end`, as symphonia's `AtomIterator` reads
+    /// them: a size of 0 is no data and the last box; one of 1, a 64-bit
+    /// size follows; one smaller than its header stops it.
+    fn boxes_in(
+        &mut self,
+        mut at: u64,
+        end: u64,
+        parent: Mp4Parent,
+        depth: u32,
+    ) -> Result<(), String> {
+        if depth > Self::MAX_DEPTH {
+            return Ok(());
+        }
+        let end = end.min(self.len());
+        while at.saturating_add(8) <= end {
+            self.boxes += 1;
+            if self.boxes > Self::MAX_BOXES {
+                return Self::refused("too many boxes");
+            }
+            let Some(size) = self.u32_at(at) else {
+                return Ok(());
+            };
+            let kind: [u8; 4] = self.bytes[at as usize + 4..at as usize + 8]
+                .try_into()
+                .expect("four bytes");
+            let (header, atom_len) = match size {
+                1 => match (self.u32_at(at + 8), self.u32_at(at + 12)) {
+                    (Some(high), Some(low)) => (16, (high << 32) | low),
+                    _ => return Ok(()),
+                },
+                n => (8, n),
+            };
+            let data_len = match size {
+                0 => 0,
+                _ if atom_len < header => return Ok(()),
+                _ => atom_len - header,
+            };
+            let body = at + header;
+            self.check(&kind, body, data_len, parent)?;
+            let inside = body.saturating_add(data_len);
+            match &kind {
+                b"moov" | b"trak" | b"mdia" | b"minf" | b"stbl" | b"edts" | b"dinf" | b"udta"
+                | b"mvex" | b"moof" | b"traf" => {
+                    self.boxes_in(body, inside, Mp4Parent::Other, depth + 1)?
+                }
+                // A full box: version and flags, then its boxes.
+                b"meta" => self.boxes_in(body + 4, inside, Mp4Parent::Other, depth + 1)?,
+                b"ilst" => self.boxes_in(body, inside, Mp4Parent::List, depth + 1)?,
+                _ if parent == Mp4Parent::List => {
+                    self.boxes_in(body, inside, Mp4Parent::Item, depth + 1)?
+                }
+                _ => {}
+            }
+            if size == 0 {
+                break;
+            }
+            at = at.saturating_add(atom_len);
+        }
+        Ok(())
+    }
+
+    /// One box's counts and sizes, for those symphonia allocates by.
+    fn check(
+        &self,
+        kind: &[u8; 4],
+        body: u64,
+        data_len: u64,
+        parent: Mp4Parent,
+    ) -> Result<(), String> {
+        let file = self.len();
+        // A count of entries of `entry` bytes, at `at`, then the entries.
+        let table = |at: u64, entry: u64| match self.u32_at(at) {
+            Some(count) if count * entry > file.saturating_sub(at + 4) => {
+                Self::refused("a sample table")
+            }
+            _ => Ok(()),
+        };
+        // A sample that size, read into a buffer that size.
+        let sample = |size: Option<u64>| match size {
+            Some(size) if size > file => Self::refused("a sample's size"),
+            _ => Ok(()),
+        };
+        // A box read whole, at the length it says.
+        let whole = || {
+            if body.saturating_add(data_len) > file {
+                Self::refused("a box read whole")
+            } else {
+                Ok(())
+            }
+        };
+        let flags = self.u32_at(body).unwrap_or(0) & 0x00FF_FFFF;
+        match kind {
+            b"stts" => table(body + 4, 8),
+            b"stsc" => table(body + 4, 12),
+            b"stco" => table(body + 4, 4),
+            b"co64" => table(body + 4, 8),
+            b"stsz" => match self.u32_at(body + 4) {
+                Some(0) => {
+                    table(body + 8, 4)?;
+                    let count = self.u32_at(body + 8).unwrap_or(0);
+                    (0..count).try_for_each(|i| sample(self.u32_at(body + 12 + 4 * i)))
+                }
+                constant => sample(constant),
+            },
+            b"hdlr" if data_len >= 24 => whole(),
+            b"data" if parent == Mp4Parent::Item && data_len >= 8 => whole(),
+            b"name" | b"mean" if parent == Mp4Parent::Item && data_len >= 4 => whole(),
+            // Track id, then the fields its flags say are there, in order.
+            b"tfhd" if flags & 0x10 != 0 => {
+                let skipped = [(0x01, 8), (0x02, 4), (0x08, 4)]
+                    .iter()
+                    .filter(|&&(bit, _)| flags & bit != 0)
+                    .map(|&(_, len)| len)
+                    .sum::<u64>();
+                sample(self.u32_at(body + 8 + skipped))
+            }
+            b"trex" => sample(self.u32_at(body + 16)),
+            b"trun" => {
+                let count = self.u32_at(body + 4).unwrap_or(0);
+                let mut at = body + 8;
+                at += 4 * u64::from(flags & 0x01 != 0) + 4 * u64::from(flags & 0x04 != 0);
+                let fields = [0x100, 0x200, 0x400, 0x800].map(|bit| u64::from(flags & bit != 0));
+                let per_sample = 4 * fields.iter().sum::<u64>();
+                if fields[1] == 0 {
+                    return Ok(());
+                }
+                // The sizes that are there: a count past them fails the read.
+                let size_at = 4 * fields[0];
+                for _ in 0..count {
+                    if at + per_sample > file {
+                        break;
+                    }
+                    sample(self.u32_at(at + size_at))?;
+                    at += per_sample;
+                }
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
 /// The Ogg page checksum: CRC-32, polynomial 0x04C11DB7, not reflected,
 /// over the page with its own checksum field taken as zero.
 #[cfg(feature = "audio")]
@@ -1403,6 +1620,7 @@ fn load_sound(root: &std::path::Path, rel: &str) -> Result<Cached, String> {
     flac_metadata_checked(&bytes)?;
     id3_frames_checked(&bytes)?;
     ogg_headers_checked(&bytes)?;
+    mp4_tables_checked(&bytes)?;
     // The decoders panic on some files rather than return an error: an
     // MP3 whose one frame is a Xing header made rodio size a buffer from
     // zero channels, a divide by zero on the UI thread (BUG-002). Isolated,
@@ -1895,6 +2113,143 @@ mod host_tests {
             );
         }
         assert!(load_sound(&root, "tone.ogg").is_ok());
+    }
+
+    /// An M4A of 1607 bytes whose chunk table says it has 4 294 967 295
+    /// entries: symphonia reserved 64 GiB for them before reading one,
+    /// which failed and ended the process here, with no limit set
+    /// ("memory allocation of 68719476720 bytes failed"). Named `.mp4`, as
+    /// the probe goes by what a file holds. Refused before decoding; the
+    /// real one still loads (`every_advertised_sound_format_decodes`).
+    #[cfg(feature = "audio")]
+    #[test]
+    fn an_mp4_whose_tables_say_more_than_the_file_holds_is_refused() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/audio");
+        let err = match load_sound(&root, "mp4-chunk-table-4g.mp4") {
+            Ok(_) => panic!("loaded"),
+            Err(e) => e,
+        };
+        assert!(err.contains("MP4 says more than the file holds"), "{err}");
+        assert!(load_sound(&root, "tone.mp4").is_ok());
+    }
+
+    /// The MP4 check alone, on boxes made here: each count or size
+    /// symphonia allocates by, refused past the end of the file and only
+    /// there, wherever symphonia reads it.
+    #[cfg(feature = "audio")]
+    #[test]
+    fn mp4_counts_and_sizes_are_held_to_the_file() {
+        let boxed = |kind: &[u8; 4], body: &[u8]| {
+            [
+                &(body.len() as u32 + 8).to_be_bytes(),
+                kind.as_slice(),
+                body,
+            ]
+            .concat()
+        };
+        // A full box: version and flags, then `rest`.
+        let full = |kind: &[u8; 4], flags: u32, rest: &[u8]| {
+            boxed(kind, &[&flags.to_be_bytes(), rest].concat())
+        };
+        let counted = |kind: &[u8; 4], count: u32, entries: &[u8]| {
+            full(kind, 0, &[&count.to_be_bytes(), entries].concat())
+        };
+        let ftyp = boxed(b"ftyp", b"M4A \0\0\0\0");
+        let tables = |stbl: &[Vec<u8>]| {
+            let stbl = boxed(b"stbl", &stbl.concat());
+            let trak = boxed(b"trak", &boxed(b"mdia", &boxed(b"minf", &stbl)));
+            [ftyp.clone(), boxed(b"moov", &trak)].concat()
+        };
+        let ok = |file: &[u8]| mp4_tables_checked(file).is_ok();
+        // Refused, and why.
+        let why = |file: &[u8]| mp4_tables_checked(file).unwrap_err();
+        let stsz = |size: u32, entries: &[u32]| {
+            let list: Vec<u8> = entries.iter().flat_map(|e| e.to_be_bytes()).collect();
+            let fields = [
+                &size.to_be_bytes(),
+                &(entries.len() as u32).to_be_bytes(),
+                list.as_slice(),
+            ];
+            full(b"stsz", 0, &fields.concat())
+        };
+        let honest = [
+            counted(b"stts", 1, &[0, 0, 0, 2, 0, 0, 4, 0]),
+            counted(b"stsc", 1, &[0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 1]),
+            stsz(0, &[10, 20]),
+            counted(b"stco", 1, &[0, 0, 0, 0]),
+        ];
+        assert!(ok(&tables(&honest)));
+        for (kind, entry) in [(b"stts", 8), (b"stsc", 12), (b"stco", 4), (b"co64", 8)] {
+            let err = why(&tables(&[counted(kind, u32::MAX, &vec![0; entry])]));
+            assert!(err.contains("a sample table"), "{kind:?}: {err}");
+        }
+        // Entries past the box, still in the file, are read and fit.
+        let past = [counted(b"stco", 3, &[0; 4]), boxed(b"free", &[0; 8])];
+        assert!(ok(&tables(&past)));
+        assert!(why(&tables(&[stsz(u32::MAX, &[])])).contains("a sample's size"));
+        assert!(why(&tables(&[stsz(0, &[10, u32::MAX])])).contains("a sample's size"));
+        // Not an MP4 without `ftyp`; one after other bytes is read there.
+        let lying = tables(&[counted(b"stsc", u32::MAX, &[0; 12])]);
+        assert!(ok(&lying[ftyp.len()..]));
+        assert!(why(&[b"junk before it".as_slice(), &lying].concat()).contains("a sample table"));
+
+        // Read whole: a handler's name, an iTunes item's `data`.
+        let huge = |kind: &[u8; 4]| {
+            let mut b = boxed(kind, &[0; 32]);
+            b[..4].copy_from_slice(&1u32.to_be_bytes());
+            [
+                b[..8].to_vec(),
+                (1u64 << 40).to_be_bytes().to_vec(),
+                b[8..].to_vec(),
+            ]
+            .concat()
+        };
+        let in_moov = |inner: Vec<u8>| [ftyp.clone(), boxed(b"moov", &inner)].concat();
+        assert!(ok(&in_moov(boxed(b"hdlr", &[0; 32]))));
+        assert!(why(&in_moov(huge(b"hdlr"))).contains("a box read whole"));
+        let item = |data: Vec<u8>| {
+            boxed(
+                b"udta",
+                &full(b"meta", 0, &boxed(b"ilst", &boxed(b"\xA9nam", &data))),
+            )
+        };
+        assert!(ok(&in_moov(item(boxed(b"data", &[0; 12])))));
+        assert!(why(&in_moov(item(huge(b"data")))).contains("a box read whole"));
+        // A `data` box outside an item is not read whole.
+        assert!(ok(&in_moov(boxed(b"udta", &huge(b"data")))));
+
+        // Fragments: the default size in `trex` and `tfhd`, `trun`'s sizes.
+        let trex = full(
+            b"trex",
+            0,
+            &[&[0; 12], u32::MAX.to_be_bytes().as_slice(), &[0; 4]].concat(),
+        );
+        assert!(why(&in_moov(boxed(b"mvex", &trex))).contains("a sample's size"));
+        let fragment =
+            |traf: Vec<u8>| [ftyp.clone(), boxed(b"moof", &boxed(b"traf", &traf))].concat();
+        let tfhd = full(
+            b"tfhd",
+            0x10 | 0x08,
+            &[&[0; 8], u32::MAX.to_be_bytes().as_slice()].concat(),
+        );
+        assert!(why(&fragment(tfhd)).contains("a sample's size"));
+        let sizes = |count: u32, list: &[u32]| {
+            let list: Vec<u8> = list.iter().flat_map(|e| e.to_be_bytes()).collect();
+            full(
+                b"trun",
+                0x200,
+                &[&count.to_be_bytes(), list.as_slice()].concat(),
+            )
+        };
+        assert!(ok(&fragment(sizes(2, &[10, 20]))));
+        assert!(why(&fragment(sizes(2, &[10, u32::MAX]))).contains("a sample's size"));
+        // A count past the sizes there fails the read: nothing allocated.
+        assert!(ok(&fragment(sizes(u32::MAX, &[10]))));
+        assert!(ok(&fragment(full(b"trun", 0, &u32::MAX.to_be_bytes()))));
+
+        // A file of a hundred thousand boxes is no sound.
+        let many = [ftyp.clone(), boxed(b"free", &[]).repeat(100_000)].concat();
+        assert!(why(&many).contains("too many boxes"));
     }
 
     /// The ID3 and Ogg checks alone: what symphonia reads is walked as it

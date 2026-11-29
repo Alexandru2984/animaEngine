@@ -121,8 +121,13 @@ replayed through `audio_decode`, each asked for 4 GiB: an 82-byte MP3
 whose ID3v2.3 frame said so, Ogg Vorbis and Opus comments saying so, and
 a cover in a Vorbis comment (`METADATA_BLOCK_PICTURE`) whose media type
 did. `load_sound` checks those too now (`id3_frames_checked`,
-`ogg_headers_checked`), walking tags and pages as symphonia does. Others
-may remain; an out-of-process decoder would close all of them. To
+`ogg_headers_checked`), walking tags and pages as symphonia does. Its MP4
+reader reserves each sample table at the count it gives, unchecked: a
+1607-byte M4A whose chunk table said four billion entries asked for
+64 GiB and ended the process on a 30 GB machine, with no limit set;
+`mp4_tables_checked` holds the tables, sample sizes and boxes read whole
+to the file. Others may remain (an `esds` descriptor can still ask for
+up to 256 MiB); an out-of-process decoder would close all of them. To
 repeat one:
 
 ```bash
