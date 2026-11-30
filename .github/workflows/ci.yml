@@ -322,10 +322,6 @@ jobs:
       # The Flatpak builds offline from this list: a crate Cargo.lock
       # gained and the list did not is one the build was never given.
       - run: python3 scripts/cargo-sources.py --check
-      # The product page's ten languages come from site-src/: a page
-      # edited by hand, or a template changed without regenerating, is
-      # one the next publish would undo or miss.
-      - run: python3 scripts/site-pages.py --check
       # Every program the Windows installer runs, by its full path: one
       # named bare is looked for first beside the installer, in
       # Downloads as a rule (SEC-001).

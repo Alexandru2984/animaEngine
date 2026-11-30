@@ -11,10 +11,10 @@ how they were made. The cards are drawn here, from the same sky and
 titles as scripts/store-art.py, with the characters from
 examples/store_pictures.rs. Writes:
 
-    trailer-1080p.webm  VP9, for itch.io and the site's downloads
+    trailer-1080p.webm  VP9, for itch.io and downloads
     trailer-1080p.mp4   H.264, for stores that ask for MP4 (Steam)
-    trailer-720p.webm   VP9, small, for the product page
-    trailer-720p.mp4    H.264, the product page's fallback for browsers
+    trailer-720p.webm   VP9, small, for a web page
+    trailer-720p.mp4    H.264, a web page's fallback for browsers
                         without VP9 (older Safari, iOS)
     trailer-poster.png  the title card, 1280x720
 

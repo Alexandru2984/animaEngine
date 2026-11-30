@@ -72,8 +72,9 @@ schimbarea din runda 49 (cadrele pe ritm). `check-release-flow.py`:
      (`packaging/aur/PKGBUILD`);
    - Flathub: `tag: v1.5.0` și `commit:` în
      `flatpak/eu.animaengine.Anima.flathub.yml` (acum `v1.4.0`);
-   - GitHub Pages: workflow-ul „pages”, pornit manual;
-   - magazinele: imaginile din `site/media/store/`, trailerul din
+   - site-ul: în repo-ul lui, `animaEngine_website` (de la 1.6 nu mai
+     e aici);
+   - magazinele: imaginile din `packaging/store/art/`, trailerul din
      `build/trailer/` (MP4 pentru Steam, WebM pentru itch.io);
      descrierea din [store-listing.md](store-listing.md).
 7. **Windows real**, înainte de a-l vinde: kit-ul din

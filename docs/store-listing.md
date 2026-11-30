@@ -1,16 +1,13 @@
 # Store listing
 
 Text and images for a store page — itch.io, Steam, a page of your own —
-ready to paste. The images are in [`site/media/`](../site/media/). What
+ready to paste. The images are in [`packaging/store/`](../packaging/store/). What
 is still to decide before listing anywhere is in
 [product-readiness.md](product-readiness.md): the price, the H.264
 question, and signing for Windows.
 
-The product page in `site/` is in the app's ten languages. Its words
-are in `site-src/strings/<language>.toml`, its pages in `site-src/`;
-change those and run `scripts/site-pages.py`, never the pages in
-`site/` themselves (CI checks they match). Like the app's, nine of the
-ten were translated without a native speaker.
+The website, animaengine.eu, lives in a repository of its own,
+[animaEngine_website](https://github.com/Alexandru2984/animaEngine_website).
 
 ## Name and lines
 
@@ -84,20 +81,20 @@ Free and open source under the MIT licence.
 
 | File | Size | Use |
 |---|---|---|
-| `site/media/overlay.png` | 1920×1080 | Screenshot: characters on the desktop, the cat speaking |
-| `site/media/edit-mode.png` | 1920×1080 | Screenshot: edit mode, a character selected |
-| `site/media/command-palette.png` | 1920×1080 | Screenshot: the command palette and presets |
-| `site/media/appearance.png` | 1920×1080 | Screenshot: the Appearance settings |
-| `site/media/demo.gif` | 800×500 | Animated preview, a store's GIF slot or the page |
-| `site/media/store/itch-cover-630x500.png` | 630×500 | itch.io cover |
-| `site/media/store/steam-header-920x430.png` | 920×430 | Steam header capsule |
-| `site/media/store/steam-small-462x174.png` | 462×174 | Steam small capsule |
-| `site/media/store/steam-main-1232x706.png` | 1232×706 | Steam main capsule |
-| `site/media/store/steam-vertical-748x896.png` | 748×896 | Steam vertical capsule |
-| `site/media/store/steam-library-600x900.png` | 600×900 | Steam library capsule |
-| `site/media/store/steam-library-hero-3840x1240.png` | 3840×1240 | Steam library hero (no text, as it asks) |
-| `site/media/store/steam-logo-1280x720.png` | 1280×720 | Steam library logo, transparent |
-| `site/media/store/banner-1600x500.png` | 1600×500 | A banner: the README, social posts |
+| `packaging/store/overlay.png` | 1920×1080 | Screenshot: characters on the desktop, the cat speaking |
+| `packaging/store/edit-mode.png` | 1920×1080 | Screenshot: edit mode, a character selected |
+| `packaging/store/command-palette.png` | 1920×1080 | Screenshot: the command palette and presets |
+| `packaging/store/appearance.png` | 1920×1080 | Screenshot: the Appearance settings |
+| `packaging/store/demo.gif` | 800×500 | Animated preview, a store's GIF slot or the page |
+| `packaging/store/art/itch-cover-630x500.png` | 630×500 | itch.io cover |
+| `packaging/store/art/steam-header-920x430.png` | 920×430 | Steam header capsule |
+| `packaging/store/art/steam-small-462x174.png` | 462×174 | Steam small capsule |
+| `packaging/store/art/steam-main-1232x706.png` | 1232×706 | Steam main capsule |
+| `packaging/store/art/steam-vertical-748x896.png` | 748×896 | Steam vertical capsule |
+| `packaging/store/art/steam-library-600x900.png` | 600×900 | Steam library capsule |
+| `packaging/store/art/steam-library-hero-3840x1240.png` | 3840×1240 | Steam library hero (no text, as it asks) |
+| `packaging/store/art/steam-logo-1280x720.png` | 1280×720 | Steam library logo, transparent |
+| `packaging/store/art/banner-1600x500.png` | 1600×500 | A banner: the README, social posts |
 
 The capsules and banners are drawn by `scripts/store-art.py` from the
 built-in characters at four times their size
@@ -111,9 +108,9 @@ check them before uploading, and run the script again for others.
 |---|---|---|
 | `build/trailer/trailer-1080p.mp4` | 1920×1080, 33 s, H.264 | Steam's trailer upload |
 | `build/trailer/trailer-1080p.webm` | 1920×1080, 33 s, VP9 | itch.io, a download |
-| `site/media/trailer-720p.webm` | 1280×720, 33 s, VP9, 1 MB | The product page |
-| `site/media/trailer-720p.mp4` | 1280×720, 33 s, H.264 Main, 1.3 MB | The product page, for browsers without VP9 (older Safari, iOS) |
-| `site/media/trailer-poster.jpg` | 1280×720 | Its poster: the title card |
+| `packaging/store/trailer-720p.webm` | 1280×720, 33 s, VP9, 1 MB | A web page |
+| `packaging/store/trailer-720p.mp4` | 1280×720, 33 s, H.264 Main, 1.3 MB | A web page, for browsers without VP9 (older Safari, iOS) |
+| `packaging/store/trailer-poster.jpg` | 1280×720 | Its poster: the title card |
 
 No sound: add music if a store asks for an audio track. A title card,
 four scenes with a caption each, an end card, cross-faded:
@@ -137,15 +134,17 @@ committed: the 1080p files are made again with the script.
 
 ## Site assets
 
-For animaengine.eu: `scripts/site-assets.py` writes `build/site-assets/` —
-each built-in character standing and asleep at 512 px, animated WebP and
-CSS sprite sheets of it standing, walking, falling and held (from
+For animaengine.eu, what only this repository can draw:
+`scripts/site-assets.py` writes `build/site-assets/` — each built-in
+character standing and asleep at 512 px, animated WebP and CSS sprite
+sheets of it standing, walking, falling and held (from
 `examples/site_pictures.rs`, the app's own drawing at any size), the
-favicons, Apple touch and maskable icons with a `site.webmanifest`, a
-1200×630 link preview in each of the ten languages, and a press kit (logo,
-wordmarks, the site's colours, each language's texts) zipped as well. Its
-`README.md` has the HTML and CSS to use them. Every file is under 25 MB, a
-Cloudflare Pages file's limit; the script says so or stops.
+favicons, Apple touch and maskable icons with a `site.webmanifest`, and a
+press kit (logo, wordmarks for light and dark backgrounds) zipped with
+the characters. Its `README.md` has the HTML and CSS to use them. Every
+file is under 25 MB, a Cloudflare Pages file's limit; the script says so
+or stops. The website's link previews and texts are made in its own
+repository.
 
 The clips (`desktop`, `tap`, `pickup`, `sleep` — WebM at 1080p and 720p,
 MP4, a poster) and the screenshots beside them are recorded on the test
@@ -169,7 +168,7 @@ site has ten languages. They are kept when the script runs again.
   Animation, Casual, Relaxing
 - **Content:** no violence, no user-to-user communication, no
   purchases inside the app
-- **Privacy policy:** `site/privacy.html`, once the site is published
-  (the Website workflow; see [`site/`](../site/))
+- **Privacy policy:** the privacy page on animaengine.eu
+  (`src/pages/privacy.astro` in the website's repository)
 - **Support:** [SUPPORT.md](../SUPPORT.md), the [FAQ](faq.md)
 - **Price:** your decision

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Store and site art: the capsules, banners and covers a store page asks
+"""Store art: the capsules, banners and covers a store page asks
 for, composed from the built-in characters drawn large.
 
     cargo run --release --example store_pictures -- /tmp/pictures
-    scripts/store-art.py /tmp/pictures [site/media/store]
+    scripts/store-art.py /tmp/pictures [packaging/store/art]
 
 The characters come from examples/store_pictures.rs (512 px each); the
 background — a dusk sky, soft lights, two hills — and the titles are drawn
@@ -19,7 +19,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 PICTURES = Path(sys.argv[1])
-OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("site/media/store")
+OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path("packaging/store/art")
 FONTS = [
     "/usr/share/fonts/truetype/ubuntu/Ubuntu-B.ttf",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",

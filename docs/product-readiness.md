@@ -178,7 +178,8 @@ Fără semnătură, SmartScreen avertizează la fiecare descărcare.
   bun venit: ce personaje, limba, pornirea la login (runda 45); apoi turul
   în trei pași. What's new și indiciile sunt verificate pas cu pas. Pagina
   de magazin, capturile la 1920×1080 și grafica pentru Steam și itch.io
-  există (`site/`, `docs/store-listing.md`); lipsește un videoclip scurt.
+  există (`packaging/store/`, `docs/store-listing.md`; site-ul în repo-ul
+  `animaEngine_website`); lipsește un videoclip scurt.
 - **Suport.** Formulare de issue pe GitHub, `docs/faq.md` (cu problemele
   cunoscute, de exemplu aprobarea scurtăturilor pe GNOME), `SUPPORT.md`
   (runda 44). Un e-mail de suport e decizia ta.

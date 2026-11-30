@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Pictures for animaengine.eu, made from the app's own drawing code and
-the site's strings, into build/site-assets/ (not kept in git; run again to
-make them):
+"""Pictures for animaengine.eu, made from the app's own drawing code, into
+build/site-assets/ (not kept in git; run again to make them). The site
+itself lives in its own repository (animaEngine_website); these are what
+only this one can draw:
 
   characters/  each built-in character standing at 512 px and asleep;
                256 px animated WebP of it standing, walking, falling and
@@ -10,16 +11,13 @@ make them):
                the five of the first run, side by side
   icons/       favicon.ico and .svg, PNGs 16–1024, the Apple touch icon,
                a maskable icon and a site.webmanifest to start from
-  social/      a 1200×630 preview for each of the site's ten languages
-  press/       the logo and a wordmark for light and dark backgrounds, the
-               site's colours, each language's texts, a README; and the
-               same as press-kit.zip
+  press/       the logo and a wordmark for light and dark backgrounds, a
+               README; and the same with the characters as press-kit.zip
 
 Every file is checked to be under 25 MB, a Cloudflare Pages file's limit.
 
     scripts/site-assets.py [out-dir]
 """
-import html
 import io
 import json
 import os
@@ -28,11 +26,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 import zipfile
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 REPO = Path(__file__).resolve().parent.parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else REPO / "build" / "site-assets"
@@ -41,12 +38,12 @@ FIRST_RUN = ["ghost", "slime", "heart", "star", "cat"]
 LOOPS = ["idle", "walk", "fall", "drag"]
 FPS = 10
 LIMIT = 25 * 1000 * 1000
-LANGS = ["en", "ro", "de", "fr", "es", "it", "pt-BR", "nl", "pl", "ja"]
 FONT_DIR = Path("/usr/share/fonts")
 LATIN_BOLD = FONT_DIR / "truetype/noto/NotoSans-Bold.ttf"
-LATIN = FONT_DIR / "truetype/noto/NotoSans-Regular.ttf"
-CJK_BOLD = FONT_DIR / "opentype/noto/NotoSansCJK-Bold.ttc"
-CJK = FONT_DIR / "opentype/noto/NotoSansCJK-Regular.ttc"
+# The wordmark's text, on light and on dark backgrounds: the website's
+# text colours.
+TEXT_ON_LIGHT = "#1d1a29"
+TEXT_ON_DARK = "#ece9f6"
 
 
 def run(*cmd, **kw):
@@ -146,118 +143,11 @@ def icons():
     (out / "site.webmanifest").write_text(json.dumps(manifest, indent=2) + "\n")
 
 
-# ── strings and colours ─────────────────────────────────────────────────
-
-def strings(lang):
-    return tomllib.loads((REPO / "site-src" / "strings" / f"{lang}.toml").read_text())
-
-
-def plain(text):
-    return html.unescape(re.sub(r"<[^>]+>", "", text)).strip()
-
-
-def colours():
-    css = (REPO / "site" / "style.css").read_text()
-    def tokens(block):
-        return dict(re.findall(r"--([a-z-]+):\s*(#[0-9a-fA-F]{3,8})", block))
-    light = tokens(css.split("@media")[0])
-    dark_block = re.search(r"prefers-color-scheme:\s*dark\)\s*\{\s*:root\s*\{([^}]*)\}", css)
-    return {"light": light, "dark": tokens(dark_block.group(1)) if dark_block else {}}
-
-
-# ── social previews ─────────────────────────────────────────────────────
-
-def font(lang, bold, size):
-    if lang == "ja":
-        return ImageFont.truetype(str(CJK_BOLD if bold else CJK), size, index=0)
-    return ImageFont.truetype(str(LATIN_BOLD if bold else LATIN), size)
-
-
-def units_of(text, lang):
-    """What a line may break between: words; in Japanese, which has no
-    spaces, runs that end where hiragana gives way to another script —
-    デスクトップに|住む|アニメーションキャラクター — so a word is not cut."""
-    if lang != "ja":
-        return text.split()
-    def hiragana(c):
-        return "\u3040" <= c <= "\u309f"
-    units, run = [], ""
-    for c in text:
-        if run and hiragana(run[-1]) and not hiragana(c):
-            units.append(run)
-            run = ""
-        run += c
-    return units + ([run] if run else [])
-
-
-def wrap(draw, text, face, width, lang):
-    """Lines of `text` that fit `width`, broken between `units_of` it."""
-    joiner = "" if lang == "ja" else " "
-    lines, line = [], ""
-    for unit in units_of(text, lang):
-        trial = (line + joiner + unit) if line else unit
-        if draw.textlength(trial, font=face) <= width or not line:
-            line = trial
-        else:
-            lines.append(line)
-            line = unit
-    if line:
-        lines.append(line)
-    return lines
-
-
-def fitted(draw, text, lang, width, size, max_lines):
-    """The bold face and lines that set `text` in `width`, in at most
-    `max_lines`: `size`, or smaller until every line fits."""
-    while True:
-        face = font(lang, True, size)
-        lines = wrap(draw, text, face, width, lang)
-        if size <= 24 or (len(lines) <= max_lines
-                          and all(draw.textlength(l, font=face) <= width for l in lines)):
-            return face, lines
-        size -= 2
-
-
-def social(big, palette):
-    out = OUT / "social"
-    out.mkdir(parents=True, exist_ok=True)
-    dark = palette["dark"]
-    W, H = 1200, 630
-    base = Image.new("RGBA", (W, H), dark.get("bg", "#15131d"))
-    glow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(glow).ellipse((600, 120, 1260, 760), fill=(154, 131, 255, 90))
-    base.alpha_composite(glow.filter(ImageFilter.GaussianBlur(90)))
-    # The five of the first run: those that stand on one ground line, the
-    # cat in front; the heart and the star float above them.
-    ground = H - 40
-    cast = [("heart", 170, 790, 150), ("star", 170, 1080, 120), ("ghost", 220, 760, None),
-            ("slime", 190, 1100, None), ("cat", 290, 935, None)]
-    for name, size, cx, top in cast:
-        still = frames(big, name, "idle")[0].resize((size, size), Image.LANCZOS)
-        feet = still.getbbox()[3]
-        base.alpha_composite(still, (cx - size // 2, top if top is not None else ground - feet))
-    icon = render_svg(ICON_SVG.read_text(), 84)
-    for lang in LANGS:
-        s = strings(lang)
-        im = base.copy()
-        draw = ImageDraw.Draw(im)
-        im.alpha_composite(icon, (64, 64))
-        draw.text((166, 70), "animaEngine", font=font("en", True, 54), fill=dark.get("text", "#ece9f6"))
-        face, lines = fitted(draw, plain(s["h1"]), lang, 560, 52, 4)
-        y = 210
-        for line in lines:
-            draw.text((64, y), line, font=face, fill="#ffffff")
-            y += int(face.size * 1.22)
-        draw.text((64, H - 92), "animaengine.eu", font=font("en", True, 32), fill=dark.get("accent", "#9a83ff"))
-        save_png(im.convert("RGB"), out / f"og-{lang}.png")
-    shutil.copy(out / "og-en.png", out / "og.png")
-
-
 # ── press kit ───────────────────────────────────────────────────────────
 
 def wordmark(text_colour, h=400):
     """The icon `h` tall and the name beside it, as wide as they are."""
-    face = font("en", True, int(h * 0.5))
+    face = ImageFont.truetype(str(LATIN_BOLD), int(h * 0.5))
     box = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textbbox((0, 0), "animaEngine", font=face)
     gap = h // 6
     im = Image.new("RGBA", (h + gap + box[2] + h // 10, h), (0, 0, 0, 0))
@@ -267,34 +157,20 @@ def wordmark(text_colour, h=400):
     return im.crop(im.getbbox())
 
 
-def press(palette):
+def press():
     out = OUT / "press"
     (out / "logo").mkdir(parents=True, exist_ok=True)
     shutil.copy(ICON_SVG, out / "logo" / "icon.svg")
     save_png(render_svg(ICON_SVG.read_text(), 1024), out / "logo" / "icon-1024.png")
-    save_png(wordmark(palette["light"].get("text", "#1d1a29")), out / "logo" / "wordmark-on-light.png")
-    save_png(wordmark(palette["dark"].get("text", "#ece9f6")), out / "logo" / "wordmark-on-dark.png")
-    (out / "colours.json").write_text(json.dumps(palette, indent=2) + "\n")
-    (out / "texts").mkdir(exist_ok=True)
-    for lang in LANGS:
-        s = strings(lang)
-        lines = [f"# animaEngine — {plain(s['h1'])}", "", plain(s["description"]), "", plain(s["lead"]), "",
-                 f"## {plain(s['features'])}", ""]
-        for i in range(1, 9):
-            if f"card{i}_h" in s:
-                lines.append(f"- **{plain(s[f'card{i}_h'])}** — {plain(s[f'card{i}'])}")
-        (out / "texts" / f"{lang}.md").write_text("\n".join(lines) + "\n")
+    save_png(wordmark(TEXT_ON_LIGHT), out / "logo" / "wordmark-on-light.png")
+    save_png(wordmark(TEXT_ON_DARK), out / "logo" / "wordmark-on-dark.png")
     (out / "README.md").write_text("""# animaEngine press kit
 
 - `logo/icon.svg`, `logo/icon-1024.png` — the app's icon.
 - `logo/wordmark-on-light.png`, `logo/wordmark-on-dark.png` — the icon and
   the name, for light and for dark backgrounds.
-- `colours.json` — the website's colours, light and dark.
-- `texts/<language>.md` — the one-line description, the short one and the
-  features, in the website's ten languages.
 - `../characters/` — the built-in characters, standing and asleep, and
   animated.
-- `../social/` — previews for links, 1200×630, one for each language.
 
 Website: https://animaengine.eu — source: https://github.com/Alexandru2984/animaEngine
 """)
@@ -306,8 +182,6 @@ Website: https://animaengine.eu — source: https://github.com/Alexandru2984/ani
             for suffix in ("", "-sleep"):
                 p = OUT / "characters" / f"{name}{suffix}.png"
                 z.write(p, Path("characters") / p.name)
-        for p in sorted((OUT / "social").glob("og-*.png")):
-            z.write(p, Path("social") / p.name)
 
 
 # ── index and the size limit ────────────────────────────────────────────
@@ -329,8 +203,8 @@ def index():
 
 README = """# animaEngine — site assets
 
-Made by `scripts/site-assets.py` (characters, icons, social, press) and
-recorded on the test rig (clips, screenshots). Every file is under 25 MB.
+Made by `scripts/site-assets.py` in the app's repository (characters,
+icons, press) and recorded on the test rig (clips, screenshots). Every file is under 25 MB.
 `INDEX.md` lists them with their sizes.
 
 ## Clips
@@ -372,21 +246,14 @@ each; shown at 128 px for a sharp HiDPI picture:
 Or, simpler, `<img src="/characters/cat-walk.webp" width="128" height="128" alt="">`
 — the animated WebP plays by itself.
 
-## Previews and icons
+## Icons
 
 ```html
-<meta property="og:image" content="https://animaengine.eu/social/og-en.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/icons/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="manifest" href="/icons/site.webmanifest">
 ```
-
-`social/og-<lang>.png` for each language's pages (`og-pt-BR.png` and the
-rest), `og.png` the English one.
 """
 
 
@@ -394,7 +261,7 @@ def main():
     # What this script makes, made again; the clips and screenshots, which
     # are recorded, are kept.
     OUT.mkdir(parents=True, exist_ok=True)
-    for part in ("characters", "icons", "social", "press"):
+    for part in ("characters", "icons", "press"):
         shutil.rmtree(OUT / part, ignore_errors=True)
     (OUT / "press-kit.zip").unlink(missing_ok=True)
     (OUT / "README.md").write_text(README)
@@ -404,11 +271,9 @@ def main():
         big, small = Path(tmp) / "512", Path(tmp) / "256"
         run(str(example), str(big), "4")
         run(str(example), str(small), "2")
-        palette = colours()
         characters(big, small)
         icons()
-        social(big, palette)
-        press(palette)
+        press()
     count, total, too_big = index()
     print(f"{count} files, {total / 1e6:.1f} MB in {OUT}")
     if too_big:
