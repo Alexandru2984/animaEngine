@@ -193,7 +193,7 @@ impl ScreenReaderBridge {
 /// window, both of which egui leaves unnamed, with icon-font glyphs
 /// dropped from what is read out, and without the nodes that then have
 /// nothing to say.
-fn prepared(mut update: TreeUpdate) -> TreeUpdate {
+pub(crate) fn prepared(mut update: TreeUpdate) -> TreeUpdate {
     let root = update.tree.as_mut().map(|tree| {
         tree.app_name = Some(APP_NAME.to_string());
         tree.toolkit_name = Some("egui".to_string());

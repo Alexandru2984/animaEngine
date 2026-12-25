@@ -724,4 +724,203 @@ mod tests {
         show_inspector();
         assert_eq!(take_asked_tab(), Some(SettingsTab::Inspector));
     }
+
+    /// The name a screen reader says for `id`, as the AT-SPI bridge works
+    /// it out (accesskit_consumer 0.26's `label`): the node's own label;
+    /// else the labels of the nodes it is labelled by; for a button, a
+    /// checkbox, a radio button, a link or a menu item with none given,
+    /// the text inside it. A label node's name is its value.
+    fn reader_name(
+        nodes: &std::collections::HashMap<egui::accesskit::NodeId, egui::accesskit::Node>,
+        id: egui::accesskit::NodeId,
+    ) -> Option<String> {
+        use egui::accesskit::Role;
+        let node = nodes.get(&id)?;
+        let said = |n: &egui::accesskit::Node| {
+            if n.role() == Role::Label {
+                n.value().map(str::to_string)
+            } else {
+                n.label().map(str::to_string)
+            }
+        };
+        if node.role() == Role::Label {
+            return node.value().map(str::to_string);
+        }
+        if let Some(label) = node.label() {
+            return Some(label.to_string());
+        }
+        let mut labels = Vec::new();
+        if node.labelled_by().is_empty()
+            && matches!(
+                node.role(),
+                Role::Button
+                    | Role::CheckBox
+                    | Role::DefaultButton
+                    | Role::Link
+                    | Role::MenuItem
+                    | Role::MenuItemCheckBox
+                    | Role::MenuItemRadio
+                    | Role::RadioButton
+            )
+        {
+            let mut stack: Vec<_> = node.children().iter().rev().copied().collect();
+            while let Some(child) = stack.pop() {
+                let Some(c) = nodes.get(&child) else { continue };
+                match said(c) {
+                    Some(text) if c.role() == Role::Label => labels.push(text),
+                    _ => stack.extend(c.children().iter().rev().copied()),
+                }
+            }
+        } else {
+            labels.extend(
+                node.labelled_by()
+                    .iter()
+                    .filter_map(|l| nodes.get(l).and_then(said)),
+            );
+        }
+        (!labels.is_empty()).then(|| labels.join(" "))
+    }
+
+    /// The settings as a screen reader is handed them, tab by tab — the
+    /// desktop's counterpart of axe-core's "every control has a name",
+    /// run in CI with no GPU, window or reader. A frame of the panel with
+    /// egui's tree on, passed through the bridge (`a11y::prepared`, which
+    /// drops icon glyphs a reader cannot say); every control a reader can
+    /// land on that is not hidden must have something to be called. The
+    /// sections that fold are all open, and the Inspector is looked at
+    /// with a character selected and with none.
+    #[test]
+    fn every_control_in_every_tab_has_a_name() {
+        use egui::accesskit::Role;
+        let ctx = egui::Context::default();
+        crate::ui::theme::apply(&ctx, crate::ui::theme::Theme::Dark);
+        ctx.enable_accesskit();
+        let mut config = crate::config::AppConfig::default();
+        // Every section open.
+        let mut folds = toml::Value::try_from(&config.collapse_state).unwrap();
+        if let Some(table) = folds.as_table_mut() {
+            for (_, value) in table.iter_mut() {
+                if value.is_bool() {
+                    *value = toml::Value::Boolean(true);
+                }
+            }
+        }
+        config.collapse_state = folds.try_into().unwrap();
+        let empty = crate::config::AppConfig {
+            characters: Vec::new(),
+            ..crate::config::AppConfig::default()
+        };
+        let supports = Supports {
+            window_awareness: true,
+            span: true,
+            screen_reader: true,
+            idle: Some(true),
+        };
+        let monitors = [MonitorInfo {
+            name: "eDP-1".into(),
+            x: 0,
+            y: 0,
+            width: 1600,
+            height: 1000,
+            scale_factor: 1.0,
+            is_primary: true,
+        }];
+        let raw = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1600.0, 1000.0),
+            )),
+            ..Default::default()
+        };
+        let mut unnamed = Vec::new();
+        let mut looked_at = 0;
+        let passes = SettingsTab::ALL
+            .iter()
+            .map(|&tab| (tab, false))
+            .chain([(SettingsTab::Inspector, true)]);
+        for (tab, with_selection) in passes {
+            let mut scene = Scene::from_config(&empty);
+            let mut selection = SelectionState::default();
+            if with_selection {
+                let cfg = crate::config::CharacterConfig {
+                    id: "a".into(),
+                    name: "Ghost".into(),
+                    ..config.characters[0].clone()
+                };
+                let frame = crate::animation::frame::Frame::new(vec![0u8; 4], 1, 1);
+                let anim = crate::animation::Animation::new(vec![frame], 1.0, false);
+                scene
+                    .entities
+                    .push(crate::entity::Entity::from_config(&cfg, anim));
+                selection.select(0);
+            }
+            ctx.data_mut(|d| d.insert_temp(egui::Id::new("anima.settings.tab"), tab));
+            let mut update = None;
+            // Two passes: the first lays out, the second is what is shown.
+            for _ in 0..2 {
+                let out = ctx.run(raw(), |ctx| {
+                    settings(
+                        ctx,
+                        true,
+                        &mut scene,
+                        &mut selection,
+                        &mut false,
+                        &mut config,
+                        supports,
+                        &monitors,
+                        None,
+                        &mut None,
+                        &std::collections::BTreeSet::new(),
+                        crate::hotkeys::probe::HotkeyStatus::Portal,
+                        &mut None,
+                        &mut None,
+                    )
+                });
+                update = out.platform_output.accesskit_update;
+            }
+            let update = crate::a11y::prepared(update.expect("egui's tree is on"));
+            let nodes: std::collections::HashMap<_, _> = update.nodes.iter().cloned().collect();
+            for (id, node) in &update.nodes {
+                let control = matches!(
+                    node.role(),
+                    Role::Button
+                        | Role::DefaultButton
+                        | Role::CheckBox
+                        | Role::RadioButton
+                        | Role::ComboBox
+                        | Role::Slider
+                        | Role::SpinButton
+                        | Role::TextInput
+                        | Role::MultilineTextInput
+                        | Role::SearchInput
+                        | Role::Tab
+                        | Role::Link
+                        | Role::Switch
+                        | Role::MenuItem
+                );
+                if !control || node.is_hidden() {
+                    continue;
+                }
+                looked_at += 1;
+                let name = reader_name(&nodes, *id).unwrap_or_default();
+                if name.trim().is_empty() {
+                    unnamed.push(format!(
+                        "{tab:?}{}: {:?} {:?}",
+                        if with_selection { " (selected)" } else { "" },
+                        node.role(),
+                        node.value()
+                    ));
+                }
+            }
+        }
+        assert!(
+            looked_at > 50,
+            "only {looked_at} controls seen: is the panel drawn?"
+        );
+        assert!(
+            unnamed.is_empty(),
+            "{} of {looked_at} controls a reader cannot name: {unnamed:#?}",
+            unnamed.len()
+        );
+    }
 }
