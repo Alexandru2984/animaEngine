@@ -16,6 +16,18 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with no restart. A line under the checkbox says when the desktop is
   the reason.
 
+### Changed
+
+- **The settings are easier to read, over any desktop.** Hints,
+  captions, counts and placeholders were a faded mix of the text and
+  panel colours; they now use the theme's secondary text colour. Links,
+  errors and the warning, success and info colours moved a little
+  lighter or darker, in the same hues, and the outlines of checkboxes,
+  text fields and drop-down lists are solid. Text and control outlines
+  now hold WCAG's contrast through the see-through panel, whatever the
+  desktop behind it. In edit mode the ⚙ glyph takes whichever of the theme's
+  dark and light text reads better on its green.
+
 ### Fixed
 
 - **Shift+Tab moves back through the settings on native Wayland.** With
