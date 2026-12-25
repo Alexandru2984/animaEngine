@@ -17,7 +17,7 @@ parallel feature tracks.
 | 0.5.0   | Platform reach | native Wayland parity (wlroots), `cargo-fuzz` harness |
 | 0.5.1 – 0.5.4 | Hardening | audit follow-ups: per-asset caps, redaction sweep, path canonicalisation, refactor split, MAX_ENTITIES enforcement, AT-SPI disclosure |
 
-## Candidates for 1.7
+## Candidates for 1.8
 
 Not commitments — what is known to be missing, with where it came from.
 
@@ -53,7 +53,17 @@ Not commitments — what is known to be missing, with where it came from.
 
 ## Released
 
-**1.6.0 (current)** — trust (2026-11-30). After an adversarial audit of
+**1.7.0 (current)** — accessibility (2026-12-26). The settings from the
+keyboard alone: a focus ring round whatever has the focus, Tab reaching
+every control (no stops on a scroll area's hidden parts or on
+switched-off fields) and Shift+Tab on native Wayland, each tab walked
+on both backends. WCAG contrast for text and control outlines over any
+desktop, a name for every control, Reduce motion following the
+desktop's setting, a test against flashing, and a backup restored twice
+no longer doubling the scenes. Windows remains a preview. Notes:
+[docs/release-notes/v1.7.0.md](docs/release-notes/v1.7.0.md).
+
+**1.6.0** — trust (2026-11-30). After an adversarial audit of
 the whole tree and fuzzing of the app's file readers (17 targets, in
 CI on every push): crafted videos, sounds and pictures can no longer crash or
 freeze the app or have it ask for gigabytes of memory; backups and the

@@ -87,6 +87,18 @@
   </recommends>
 
   <releases>
+    <release version="1.7.0" date="2026-12-26">
+      <description>
+        <p>The settings are easier to use from the keyboard and easier to read.</p>
+        <ul>
+          <li>A ring shows which control has the keyboard focus, in every theme.</li>
+          <li>Tab reaches every control in the settings, and Shift+Tab goes back, on native Wayland too.</li>
+          <li>Hints, links, status colours and control outlines hold WCAG contrast over any desktop.</li>
+          <li>Reduce motion follows the desktop's own setting.</li>
+          <li>Restoring the same backup twice no longer doubles your scenes.</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.6.0" date="2026-11-30">
       <description>
         <p>Files from elsewhere can no longer crash the app, and many rough edges are gone.</p>

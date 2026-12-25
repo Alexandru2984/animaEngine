@@ -6,6 +6,14 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.0] — 2026-12-26
+
+A release about accessibility. A ring now shows what has the keyboard
+focus, Tab reaches every control in the settings and Shift+Tab comes
+back, the settings hold WCAG's contrast over any desktop, and Reduce
+motion follows your desktop's own setting. Windows is still a preview:
+tested under Wine, not yet on a real machine.
+
 ### Added
 
 - **Reduce motion follows the desktop.** When your desktop asks for less
