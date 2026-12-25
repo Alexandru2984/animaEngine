@@ -332,6 +332,7 @@ appearance-accesskit-hint = Permet aux lecteurs d’écran (Orca et d’autres, 
 appearance-accesskit-unsupported = Les lecteurs d’écran ne sont pas encore pris en charge sur ce système.
 appearance-reduced-motion-label = Réduire les animations
 appearance-reduced-motion-hint = Ignore les transitions de l’interface (glissement du panneau, fondus, apparition de la palette) et arrête le balancement décoratif. Les animations qui portent un état restent actives.
+appearance-reduced-motion-desktop = Activé, car votre bureau demande moins d’animations.
 appearance-large-bubbles-label = Texte agrandi dans les bulles
 appearance-large-bubbles-hint = Le texte de toutes les bulles est plus grand, pour le lire de loin ou avec une vue basse.
 appearance-hover-startle-label = Sursaut au survol

@@ -98,7 +98,7 @@ pub(crate) fn overlay(ctx: &egui::Context, o: Overlay<'_>, asked: &mut OverlayAs
         menu_offers,
         perf,
     } = o;
-    crate::ui::motion::set_reduced(ctx, config.global.reduced_motion);
+    crate::ui::motion::set_reduced(ctx, crate::motion_pref::reduced(&config.global));
     if hidden {
         // Hidden means hidden: no sprites (the caller draws none) and no
         // UI either, so the ⚙ button doesn't linger over a supposedly

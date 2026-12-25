@@ -332,6 +332,7 @@ appearance-accesskit-hint = Permette agli screen reader (Orca e altri, tramite A
 appearance-accesskit-unsupported = Gli screen reader non sono ancora supportati su questo sistema.
 appearance-reduced-motion-label = Riduci il movimento
 appearance-reduced-motion-hint = Salta le transizioni dell’interfaccia (scorrimento del pannello, dissolvenze, comparsa della palette) e ferma l’oscillazione decorativa. Le animazioni che comunicano uno stato restano attive.
+appearance-reduced-motion-desktop = Attivo perché il tuo desktop chiede meno movimento.
 appearance-large-bubbles-label = Testo grande nei fumetti
 appearance-large-bubbles-hint = Il testo di tutti i fumetti è più grande, per leggerlo da lontano o con ipovisione.
 appearance-hover-startle-label = Sussulto al passaggio

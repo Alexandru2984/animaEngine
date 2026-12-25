@@ -336,6 +336,7 @@ appearance-accesskit-hint = Permite cititoarelor de ecran (Orca și altele, prin
 appearance-accesskit-unsupported = Cititoarele de ecran nu sunt încă suportate pe acest sistem.
 appearance-reduced-motion-label = Redu mișcarea
 appearance-reduced-motion-hint = Sare peste tranzițiile UI (glisarea panoului, fade-uri, pop-ul paletei) și oprește săltatul decorativ. Animațiile care transmit stare rulează în continuare.
+appearance-reduced-motion-desktop = Se aplică pentru că desktopul tău cere mai puțină mișcare.
 appearance-large-bubbles-label = Text mare în baloane
 appearance-large-bubbles-hint = Textul din toate baloanele e mai mare, ca să se citească de la distanță sau cu vedere slabă.
 appearance-hover-startle-label = Tresărire la hover

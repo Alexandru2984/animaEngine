@@ -249,7 +249,7 @@ impl App {
         {
             let _s = self.perf_sampler.scope(crate::perf::Category::SceneUpdate);
             self.scene
-                .set_reduced_motion(self.config.global.reduced_motion);
+                .set_reduced_motion(crate::motion_pref::reduced(&self.config.global));
             self.scene
                 .set_hover_startle(self.config.global.hover_startle);
             self.scene.set_bump(self.config.global.characters_bump);
@@ -466,7 +466,7 @@ impl App {
             || !effects.is_empty()
             || self
                 .toasts
-                .next_change(now, self.config.global.reduced_motion)
+                .next_change(now, crate::motion_pref::reduced(&self.config.global))
                 .is_some_and(|at| at <= now)
             || self.ui.as_ref().is_some_and(|ui| {
                 ui.repaint_at().is_some_and(|at| at <= now)
@@ -969,7 +969,7 @@ impl App {
         if !(self.overlay_hidden || self.stepped_aside.hidden) {
             if let Some(t) = self
                 .toasts
-                .next_change(now, self.config.global.reduced_motion)
+                .next_change(now, crate::motion_pref::reduced(&self.config.global))
             {
                 at = Some(at.map_or(t, |a| a.min(t)));
             }

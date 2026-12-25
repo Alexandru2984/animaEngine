@@ -329,6 +329,7 @@ appearance-accesskit-hint = スクリーンリーダー（Orca など、AT-SPI �
 appearance-accesskit-unsupported = このシステムではスクリーンリーダーはまだサポートされていません。
 appearance-reduced-motion-label = 動きを減らす
 appearance-reduced-motion-hint = UI のトランジション（パネルのスライド、フェード、パレットのポップ）を省略し、装飾的な揺れを止めます。状態を伝えるアニメーションは動き続けます。
+appearance-reduced-motion-desktop = デスクトップが動きを減らすよう求めているため、オンになっています。
 appearance-large-bubbles-label = 吹き出しの文字を大きく
 appearance-large-bubbles-hint = すべての吹き出しの文字を大きくします。離れた場所から読むときや、ロービジョンの方に。
 appearance-hover-startle-label = ホバーでびっくり

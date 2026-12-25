@@ -165,7 +165,7 @@ fn toasts_at(
     now: Instant,
 ) -> Option<Instant> {
     shown
-        .then(|| toasts.next_change(now, config.global.reduced_motion))
+        .then(|| toasts.next_change(now, crate::motion_pref::reduced(&config.global)))
         .flatten()
 }
 

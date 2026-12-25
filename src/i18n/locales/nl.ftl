@@ -332,6 +332,7 @@ appearance-accesskit-hint = Laat schermlezers (Orca en andere, via AT-SPI) de pa
 appearance-accesskit-unsupported = Schermlezers worden op dit systeem nog niet ondersteund.
 appearance-reduced-motion-label = Beweging verminderen
 appearance-reduced-motion-hint = Slaat UI-overgangen over (paneel schuiven, fades, palet-pop) en stopt decoratief wiebelen. Animaties die een toestand tonen blijven actief.
+appearance-reduced-motion-desktop = Aan, omdat uw bureaublad om minder beweging vraagt.
 appearance-large-bubbles-label = Grote tekst in tekstballonnen
 appearance-large-bubbles-hint = De tekst in alle tekstballonnen is groter, om op afstand of bij slechtziendheid te lezen.
 appearance-hover-startle-label = Schrikken bij zweven

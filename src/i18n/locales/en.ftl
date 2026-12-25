@@ -343,6 +343,7 @@ appearance-accesskit-hint = Lets screen readers (Orca and others, over AT-SPI) r
 appearance-accesskit-unsupported = Screen readers are not supported on this system yet.
 appearance-reduced-motion-label = Reduce motion
 appearance-reduced-motion-hint = Skips UI transitions (panel slide, fades, palette pop) and stops decorative bouncing. Animations that convey state still play.
+appearance-reduced-motion-desktop = On because your desktop asks for less motion.
 appearance-large-bubbles-label = Large text in bubbles
 appearance-large-bubbles-hint = Every speech bubble's text is larger, for reading at a distance or with low vision.
 appearance-hover-startle-label = Startle on hover

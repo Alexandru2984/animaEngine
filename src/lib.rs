@@ -38,6 +38,7 @@ pub mod input;
 pub mod keybindings;
 pub mod monitor;
 pub mod moods;
+pub mod motion_pref;
 pub mod notify;
 pub mod outcomes;
 pub mod pacing;

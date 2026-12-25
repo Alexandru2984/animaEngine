@@ -93,6 +93,9 @@ fn main() {
 
     // Install before any work — even our own startup can panic.
     crash::install_panic_hook();
+    // The desktop's reduced-motion setting, followed from the start
+    // (`motion_pref`); Reduce motion in Appearance is the app's own.
+    anima_engine::motion_pref::watch();
 
     tracing::info!("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
     tracing::info!("  animaEngine v{}", env!("CARGO_PKG_VERSION"));

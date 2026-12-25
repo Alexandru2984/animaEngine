@@ -86,6 +86,14 @@ pub(super) fn appearance_tab(
     {
         *config_dirty = true;
     }
+    // Off here, on anyway: the desktop asks for less motion (`motion_pref`).
+    if !*reduced_motion && crate::motion_pref::desktop_asks() {
+        ui.label(
+            egui::RichText::new(t("appearance-reduced-motion-desktop"))
+                .small()
+                .color(crate::ui::theme::secondary(ui)),
+        );
+    }
     ui.add_space(SPACE_S);
     // Bigger text in every bubble, for reading (`crate::speech::LARGE`).
     if ui

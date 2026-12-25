@@ -68,6 +68,20 @@ once (1.5). The selected row's pulse in the Scene
 tab holds still. What a character does — walking, a behavior, a game of
 tag — is left as it is: that is the scene, not decoration.
 
+The desktop's own setting counts too. On Linux the app reads
+`reduced-motion` in `org.freedesktop.appearance` through the Settings
+portal (xdg-desktop-portal 1.21 and later). Where that key does not
+exist, it falls back to GNOME's `enable-animations`. It also listens
+for changes, so flipping the switch in the desktop's settings applies
+at once, with no restart. On Windows it polls "Show animations in
+Windows" (`SPI_GETCLIENTAREAANIMATION`) every few seconds. The rule is
+in [src/motion_pref.rs](../src/motion_pref.rs): motion is reduced when
+*either* the app's checkbox *or* the desktop asks for it. The checkbox
+keeps the app's own choice. When it is off but the desktop asks, a
+line under it says so, so nobody wonders why the characters stopped
+bobbing. With no portal (a bare compositor, a sandbox without it), the
+desktop counts as asking for nothing and the checkbox alone decides.
+
 ### 4. Screen readers, over AT-SPI (both backends since 1.4)
 
 egui describes every widget it draws as an AccessKit tree.

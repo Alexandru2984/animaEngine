@@ -6,6 +6,16 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Reduce motion follows the desktop.** When your desktop asks for less
+  motion, the app now reduces it too, even if its own checkbox is off.
+  This is the "Reduce animation" or "Animations" switch in GNOME, KDE
+  and other desktops that publish it through the Settings portal, and
+  "Show animations in Windows" on Windows. A change applies at once,
+  with no restart. A line under the checkbox says when the desktop is
+  the reason.
+
 ## [1.6.0] — 2026-11-30
 
 A release about trust. Files from elsewhere — videos, sounds, pictures,

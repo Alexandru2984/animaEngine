@@ -39,7 +39,7 @@ impl Native {
                 perf_sampler.recent_p95_total(60).map(|d| d.as_micros()),
             );
         }
-        scene.set_reduced_motion(config.global.reduced_motion);
+        scene.set_reduced_motion(crate::motion_pref::reduced(&config.global));
         scene.set_hover_startle(config.global.hover_startle);
         scene.set_bump(config.global.characters_bump);
         scene.set_greet(config.global.characters_greet);

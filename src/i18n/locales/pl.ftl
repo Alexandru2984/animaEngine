@@ -336,6 +336,7 @@ appearance-accesskit-hint = Pozwala czytnikom ekranu (Orca i innym, przez AT-SPI
 appearance-accesskit-unsupported = Czytniki ekranu nie są jeszcze obsługiwane w tym systemie.
 appearance-reduced-motion-label = Ogranicz ruch
 appearance-reduced-motion-hint = Pomija przejścia interfejsu (wysuwanie panelu, przenikanie, wyskakiwanie palety) i zatrzymuje dekoracyjne bujanie. Animacje przekazujące stan nadal działają.
+appearance-reduced-motion-desktop = Włączone, bo twój pulpit prosi o mniej ruchu.
 appearance-large-bubbles-label = Duży tekst w dymkach
 appearance-large-bubbles-hint = Tekst we wszystkich dymkach jest większy, do czytania z daleka lub przy słabym wzroku.
 appearance-hover-startle-label = Płoszenie po najechaniu

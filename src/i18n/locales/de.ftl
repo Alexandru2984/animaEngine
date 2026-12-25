@@ -332,6 +332,7 @@ appearance-accesskit-hint = Lässt Screenreader (Orca und andere, über AT-SPI) 
 appearance-accesskit-unsupported = Screenreader werden auf diesem System noch nicht unterstützt.
 appearance-reduced-motion-label = Bewegung reduzieren
 appearance-reduced-motion-hint = Überspringt UI-Übergänge (Panel-Gleiten, Überblendungen, Paletten-Pop) und stoppt dekoratives Wippen. Zustandsanzeigende Animationen laufen weiter.
+appearance-reduced-motion-desktop = Aktiv, weil Ihr Desktop weniger Bewegung wünscht.
 appearance-large-bubbles-label = Großer Text in Sprechblasen
 appearance-large-bubbles-hint = Der Text aller Sprechblasen ist größer, zum Lesen aus der Entfernung oder bei Sehschwäche.
 appearance-hover-startle-label = Erschrecken bei Annäherung
