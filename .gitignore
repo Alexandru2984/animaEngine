@@ -66,3 +66,7 @@ core.*
 # ── OS-specific junk ─────────────────────────────────────────────────
 Thumbs.db
 desktop.ini
+
+# ── Python bytecode ──────────────────────────────────────────────────
+# `python3 -m doctest scripts/release-notes.py` imports the script.
+__pycache__/
