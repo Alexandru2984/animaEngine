@@ -1,0 +1,43 @@
+name: Notify website
+
+# Publishing a release tells animaengine.eu at once, rather than at its
+# next six-hourly sync, which GitHub often starts hours late or skips.
+# The site's deploy workflow (animaEngine_website, deploy.yml) waits for
+# this `animaengine-release` dispatch; see that repository's README,
+# "Automatic updates".
+#
+# WEBSITE_DISPATCH_TOKEN is a fine-grained personal access token with
+# access to the animaEngine_website repository only and the "Contents:
+# Read and write" permission, which the dispatches endpoint requires,
+# stored as a secret of this repository. Without it the run fails and
+# says so; the site still catches up on its schedule.
+
+on:
+  release:
+    types: [published]
+  # By hand, to try the token once it is set: the site syncs, and
+  # deploys only if something changed.
+  workflow_dispatch:
+
+# The dispatch goes out with the token above; this run's own token
+# needs nothing.
+permissions: {}
+
+jobs:
+  notify:
+    name: ask animaengine.eu to sync
+    if: github.repository == 'Alexandru2984/animaEngine'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Send the dispatch
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::The WEBSITE_DISPATCH_TOKEN secret is not set, so animaengine.eu was not told; it picks the release up at its next scheduled sync."
+            exit 1
+          fi
+          gh api --method POST repos/Alexandru2984/animaEngine_website/dispatches \
+            -f event_type=animaengine-release
+          echo "animaengine.eu was asked to sync."

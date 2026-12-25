@@ -7,6 +7,7 @@ name: Release
 # provenance for both and opens a **draft** GitHub release with the
 # artifacts attached and the notes from docs/release-notes/. A human
 # reviews the draft and clicks publish — nothing goes public on its own.
+# Publishing it tells animaengine.eu (notify-website.yml).
 #
 # Why separate jobs: the build downloads and runs `linuxdeploy` (content-
 # pinned by SHA-256, but still third-party code) with the workspace open.
