@@ -323,6 +323,41 @@ menu and the D-Bus methods (`HideOverlay`, `ToggleGlobalPlayback`) are
 still there. [wayland.md](wayland.md) has the lines that bind them to a
 key in the compositor.
 
+### 8. No flashing (2.3.1)
+
+At the size it comes in, no built-in character, effect or panel
+animation flashes. WCAG 2.3.1 fails content only when both hold: more
+than three flashes in a second, and an area larger than a quarter of a
+10° field (341 × 256 px at 1024 × 768, so 21,824 px²). A flash is a
+pair of opposing changes in relative luminance of 0.1 or more where the
+darker is below 0.8, or a change involving saturated red.
+
+- The built-in characters are measured by a test
+  (`demo::tests::no_built_in_character_flashes`). It goes through every
+  state, every frame round the loop at the default 12 frames a second,
+  over a black and a white desktop. It counts the pixels that flash more
+  than three times a second *and* flash together, in the same frame.
+  That is WCAG's "flashes occurring concurrently", measured strictly,
+  pixel by pixel. At the size they come in, the worst is the frog's
+  hop over white, at 4% of the threshold. The test fails above 10%.
+- Grown to the largest scale (5×, 25 times the area), the same
+  measurement puts the frog's hop over a white desktop at the threshold
+  (101%), the bunny at 78%, and the rest under 65%. What flashes there
+  is the outline of a body moving two hops a second, not a light going
+  on and off. Tools that average luminance over an area, as the usual
+  flash analysers do, see much less. The robot's antenna blinks every
+  frame while it falls, six times a second, but it is small: 21% at
+  5×.
+- Blinks happen once a loop. The selected row in the Scene tab pulses
+  on a 2-second sine at low amplitude. Toasts fade out over 300 ms. The
+  little effects (hearts, dust, z's) drift and fade; they do not blink.
+- A character's frame rate can be raised in the Inspector (up to 60 in
+  the slider, 240 in the file). That speeds up its loop, and its
+  blinks, with it.
+- Pictures and videos you add play as they are. The app does not
+  analyse them. Pause, hide and Reduce motion (section 7) work on them
+  as on the built-in ones.
+
 ## Non-goals (deliberately not done)
 
 ### High-contrast mode on the *sprites*

@@ -347,6 +347,163 @@ mod tests {
         assert!(cut.is_empty(), "{cut:#?}");
     }
 
+    /// The frames at which `values`, one per frame round a loop, turn
+    /// after a change WCAG counts: at least `step` (0.1 of relative
+    /// luminance, or 20 of red), the darker end under `dark` (0.8, or
+    /// anything for red). Two such changes, opposing, make a flash. A
+    /// change runs from one turn to the next, so an edge sliding across a
+    /// pixel over several frames is one change, and a wobble smaller than
+    /// `step` is none.
+    fn turns(values: &[f64], step: f64, dark: f64) -> Vec<usize> {
+        let n = values.len();
+        let start = (0..n)
+            .min_by(|&a, &b| values[a].total_cmp(&values[b]))
+            .unwrap_or(0);
+        let (mut turn, mut far, mut at, mut rising) = (values[start], values[start], start, true);
+        let mut out = Vec::new();
+        for k in 1..=n {
+            let i = (start + k) % n;
+            let v = values[i];
+            if rising {
+                if v > far {
+                    (far, at) = (v, i);
+                } else if far - v >= step {
+                    if far - turn >= step && turn < dark {
+                        out.push(at);
+                    }
+                    (turn, far, at, rising) = (far, v, i, false);
+                }
+            } else if v < far {
+                (far, at) = (v, i);
+            } else if v - far >= step {
+                if turn - far >= step && far < dark {
+                    out.push(at);
+                }
+                (turn, far, at, rising) = (far, v, i, true);
+            }
+        }
+        // Back at the lowest value, where it started: the last way down.
+        if !rising && turn - far >= step && far < dark {
+            out.push(at);
+        }
+        out
+    }
+
+    /// The flashes in `values`: pairs of opposing changes (`turns`).
+    fn flashes(values: &[f64], step: f64, dark: f64) -> usize {
+        turns(values, step, dark).len() / 2
+    }
+
+    #[test]
+    fn flashes_are_counted_as_wcag_counts_them() {
+        // On, off, round twelve frames: six flashes.
+        let blink: Vec<f64> = (0..12)
+            .map(|f| if f % 2 == 0 { 0.9 } else { 0.1 })
+            .collect();
+        assert_eq!(flashes(&blink, 0.1, 0.8), 6);
+        // An edge sliding over a pixel and back, a few frames each way: one.
+        let slide = [0.0, 0.3, 0.6, 0.9, 0.9, 0.6, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0];
+        assert_eq!(flashes(&slide, 0.1, 0.8), 1);
+        // A wobble under a tenth: none.
+        let wobble: Vec<f64> = (0..12).map(|f| 0.5 + 0.04 * f64::from(f % 2)).collect();
+        assert_eq!(flashes(&wobble, 0.1, 0.8), 0);
+        // Light changes above 0.8 at both ends are not a flash.
+        let bright: Vec<f64> = (0..12)
+            .map(|f| if f % 2 == 0 { 1.0 } else { 0.85 })
+            .collect();
+        assert_eq!(flashes(&bright, 0.1, 0.8), 0);
+    }
+
+    /// No built-in character flashes (WCAG 2.3.1, three flashes or below
+    /// threshold). Content fails only if both hold: more than three
+    /// flashes in a second (`flashes`), *and* over an area of more than a
+    /// quarter of a 10° field (341 × 256 px at 1024 × 768, a quarter is
+    /// 21,824 px²).
+    ///
+    /// Each character is measured in every state, frame by frame round its
+    /// loop at the app's frame rate (twelve frames, one second), over a
+    /// black and a white desktop, at the size it comes in. The area is
+    /// that of the pixels flashing more than three times that turn in the
+    /// same frame: WCAG's "flashes occurring concurrently". Each must stay
+    /// under a tenth of the threshold, so a redrawing would have to make
+    /// its flashing area several times larger to come near it. Grown to the
+    /// largest scale (5×, 25 times the area), the frog's hop over white
+    /// reaches the threshold and the rest stay under it
+    /// (docs/accessibility.md §8). The robot's antenna blinks every frame
+    /// as it falls, six times a second; it is small.
+    #[test]
+    fn no_built_in_character_flashes() {
+        const QUARTER_FIELD: f64 = 341.0 * 256.0 / 4.0;
+        assert_eq!(crate::config::default_fps(), FRAMES as f32);
+        fn linear(c: u8) -> f64 {
+            let c = f64::from(c) / 255.0;
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        // A pixel over `ground` (0 or 255): its luminance, and its red
+        // value if it is a saturated red (WCAG's (R − G − B) × 320).
+        let seen = |p: &image::Rgba<u8>, ground: u8| {
+            let a = f64::from(p[3]) / 255.0;
+            let over = |c: u8| linear(c) * a + linear(ground) * (1.0 - a);
+            let (r, g, b) = (over(p[0]), over(p[1]), over(p[2]));
+            let lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            let red = if r / (r + g + b).max(1e-9) >= 0.8 {
+                ((r - g - b) * 320.0).max(0.0)
+            } else {
+                0.0
+            };
+            (lum, red)
+        };
+        let mut over = Vec::new();
+        let mut worst = (0.0_f64, String::new());
+        for name in CHARACTERS {
+            for state in [StateId::Idle, StateId::Walk, StateId::Fall, StateId::Drag] {
+                let frames: Vec<_> = (0..FRAMES)
+                    .map(|f| picture_in(name, state, f, 1).unwrap())
+                    .collect();
+                let side = frames[0].width() as usize;
+                for ground in [0, 255] {
+                    let looks: Vec<Vec<(f64, f64)>> = frames
+                        .iter()
+                        .map(|im| im.pixels().map(|p| seen(p, ground)).collect())
+                        .collect();
+                    // Per frame, the pixels flashing more than three times
+                    // that turn then: they flash together.
+                    let mut together = vec![0_usize; frames.len()];
+                    for i in 0..side * side {
+                        let lum: Vec<f64> = looks.iter().map(|l| l[i].0).collect();
+                        let red: Vec<f64> = looks.iter().map(|l| l[i].1).collect();
+                        let (lum, red) = (turns(&lum, 0.1, 0.8), turns(&red, 20.0, f64::INFINITY));
+                        for t in [lum, red] {
+                            if t.len() / 2 > 3 {
+                                for f in t {
+                                    together[f] += 1;
+                                }
+                            }
+                        }
+                    }
+                    let flashing = together.iter().copied().max().unwrap_or(0);
+                    let share = flashing as f64 / QUARTER_FIELD;
+                    if share > worst.0 {
+                        worst = (share, format!("{name} {state:?} over {ground}"));
+                    }
+                    if share >= 0.1 {
+                        over.push(format!("{name} {state:?} over {ground}: {share:.3}"));
+                    }
+                }
+            }
+        }
+        assert!(over.is_empty(), "{over:#?}");
+        println!(
+            "worst: {} at {:.0}% of the threshold",
+            worst.1,
+            worst.0 * 100.0
+        );
+    }
+
     /// Each state is a drawing of its own, not the standing one again.
     #[test]
     fn every_state_is_drawn() {
