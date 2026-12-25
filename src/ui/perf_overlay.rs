@@ -191,7 +191,7 @@ pub fn show(
                 }
                 ui.label(
                     egui::RichText::new(format!("{} frames", sampler.history_len()))
-                        .weak()
+                        .color(crate::ui::theme::secondary(ui))
                         .small(),
                 );
             });

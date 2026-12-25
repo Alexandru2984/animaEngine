@@ -160,8 +160,12 @@ pub fn hint(ui: &mut egui::Ui, body: &str, seen: &mut bool) -> bool {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
                         .add(
-                            egui::Button::new(egui::RichText::new(icons::CLOSE).size(12.0).weak())
-                                .frame(false),
+                            egui::Button::new(
+                                egui::RichText::new(icons::CLOSE)
+                                    .size(12.0)
+                                    .color(crate::ui::theme::secondary(ui)),
+                            )
+                            .frame(false),
                         )
                         .on_hover_name(crate::i18n::t("onboarding-dismiss"))
                         .clicked()

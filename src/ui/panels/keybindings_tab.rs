@@ -65,7 +65,7 @@ pub(super) fn keybindings_tab(
     ui.label(
         egui::RichText::new(t("keybindings-backend-label"))
             .small()
-            .weak(),
+            .color(crate::ui::theme::secondary(ui)),
     );
     ui.label(egui::RichText::new(hotkey_backend.label()).small().strong())
         .on_hover_text(t("keybindings-backend-tooltip"));
@@ -77,7 +77,11 @@ pub(super) fn keybindings_tab(
         } else {
             "keybindings-restart-hint"
         };
-        ui.label(egui::RichText::new(t(hint)).small().weak());
+        ui.label(
+            egui::RichText::new(t(hint))
+                .small()
+                .color(crate::ui::theme::secondary(ui)),
+        );
     }
     ui.add_space(SPACE_XS);
 
@@ -155,7 +159,7 @@ pub(super) fn keybindings_tab(
     ui.label(
         egui::RichText::new(t("keybindings-help"))
             .text_style(theme::caption())
-            .weak(),
+            .color(crate::ui::theme::secondary(ui)),
     );
     ui.add_space(SPACE_S);
 
@@ -181,7 +185,7 @@ pub(super) fn keybindings_tab(
         let v = ui.visuals();
         (
             crate::ui::theme::palette_of(ui.ctx()).semantic_warn,
-            v.weak_text_color(),
+            crate::ui::theme::secondary(ui),
             v.faint_bg_color,
         )
     };

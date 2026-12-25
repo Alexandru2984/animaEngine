@@ -476,16 +476,18 @@ pub fn settings(
 
     // Frosted, semi-transparent panel: the overlay feels lighter and the
     // desktop reads through behind the settings instead of a solid slab.
-    // Alpha kept high (≈92%) so text contrast survives over a busy
-    // background; a 1px subtle border gives the floating-card edge with
-    // no heavy fill or shadow. Tunable — drop the alpha for more glass.
+    // Alpha kept high (`theme::PANEL_ALPHA`, ≈92%) so text contrast
+    // survives over a busy background — the contrast tests hold every
+    // text colour on it over a black and a white desktop; lower it and
+    // they say what no longer holds. A 1px subtle border gives the
+    // floating-card edge with no heavy fill or shadow.
     let palette = theme::palette_of(ctx);
     let panel_frame = egui::Frame::new()
         .fill(egui::Color32::from_rgba_unmultiplied(
             palette.bg_surface.r(),
             palette.bg_surface.g(),
             palette.bg_surface.b(),
-            235,
+            theme::PANEL_ALPHA,
         ))
         .inner_margin(egui::Margin::symmetric(theme::SPACE_M as i8, SPACE_S as i8))
         .stroke(egui::Stroke::new(1.0_f32, palette.border_subtle));
@@ -688,7 +690,7 @@ pub fn settings(
                     ui.label(
                         egui::RichText::new(label)
                             .text_style(theme::caption())
-                            .weak(),
+                            .color(crate::ui::theme::secondary(ui)),
                     );
                 });
             });

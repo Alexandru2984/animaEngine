@@ -112,7 +112,7 @@ pub(super) fn scene_tab(
                 ui.label(
                     egui::RichText::new(t("scene-drop-hint"))
                         .text_style(theme::caption())
-                        .weak(),
+                        .color(crate::ui::theme::secondary(ui)),
                 );
                 ui.add_space(SPACE_S);
                 scene_list(ui, scene, selection, &mut changed);
@@ -228,7 +228,7 @@ pub(super) fn scene_tab(
                     egui::Label::new(
                         egui::RichText::new(t("scene-window-awareness-unavailable"))
                             .text_style(crate::ui::theme::caption())
-                            .color(ui.visuals().weak_text_color()),
+                            .color(crate::ui::theme::secondary(ui)),
                     )
                     .wrap(),
                 );
@@ -282,7 +282,7 @@ fn focus_section(
         egui::Label::new(
             egui::RichText::new(t("scene-focus-hint"))
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         )
         .wrap(),
     );
@@ -443,7 +443,7 @@ fn reminders_section(
     config_dirty: &mut bool,
 ) {
     use crate::reminders::{ReminderConfig, MAX_MINUTES, MIN_MINUTES};
-    let weak = ui.visuals().weak_text_color();
+    let weak = crate::ui::theme::secondary(ui);
     let every = |minutes: u32| {
         let mut args = fluent::FluentArgs::new();
         args.set("minutes", minutes);
@@ -539,7 +539,10 @@ fn reminders_section(
     let mut draft: ReminderDraft = ui.data(|d| d.get_temp(draft_key)).unwrap_or_default();
     let field = ui.add(
         egui::TextEdit::singleline(&mut draft.text)
-            .hint_text(t("scene-reminder-text-hint"))
+            .hint_text(
+                egui::RichText::new(t("scene-reminder-text-hint"))
+                    .color(crate::ui::theme::secondary(ui)),
+            )
             .desired_width(f32::INFINITY),
     );
     crate::ui::accessible::name_text_field(&field, &t("scene-reminder-text-hint"));
@@ -548,7 +551,7 @@ fn reminders_section(
         egui::Label::new(
             egui::RichText::new(crate::placeholders::hint())
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         )
         .wrap(),
     );
@@ -711,7 +714,7 @@ fn schedule_section(
     use crate::schedule::{format_hhmm, Days, ScheduleRule};
     ui.add_space(SPACE_S);
     ui.label(egui::RichText::new(t("scene-schedule-header")).strong());
-    let weak = ui.visuals().weak_text_color();
+    let weak = crate::ui::theme::secondary(ui);
     let caption = |ui: &mut egui::Ui, key: &str| {
         ui.add(
             egui::Label::new(
@@ -851,7 +854,7 @@ fn scenes_section(
     active: &mut Option<String>,
     request: &mut Option<super::SceneRequest>,
 ) {
-    let weak = ui.visuals().weak_text_color();
+    let weak = crate::ui::theme::secondary(ui);
     let shelf = crate::scenes::shelf();
     if shelf.is_empty() {
         ui.add(
@@ -953,7 +956,10 @@ fn scenes_section(
     // without end, a pixel of misjudged button at a time.
     let field = ui.add(
         egui::TextEdit::singleline(&mut name)
-            .hint_text(t("scene-scene-name-hint"))
+            .hint_text(
+                egui::RichText::new(t("scene-scene-name-hint"))
+                    .color(crate::ui::theme::secondary(ui)),
+            )
             .desired_width(f32::INFINITY),
     );
     crate::ui::accessible::name_text_field(&field, &t("scene-scene-name-hint"));
@@ -1158,7 +1164,7 @@ fn groups_section(
     selection: &mut SelectionState,
     config_dirty: &mut bool,
 ) {
-    let weak = ui.visuals().weak_text_color();
+    let weak = crate::ui::theme::secondary(ui);
     if scene.groups.is_empty() {
         ui.add(
             egui::Label::new(

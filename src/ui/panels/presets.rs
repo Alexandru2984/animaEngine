@@ -67,7 +67,7 @@ fn preset_card(
                     ui.label(
                         egui::RichText::new(&preset.description)
                             .text_style(theme::caption())
-                            .weak(),
+                            .color(crate::ui::theme::secondary(ui)),
                     );
                 });
             });

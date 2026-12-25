@@ -63,7 +63,7 @@ pub(super) fn window(
             ui.label(
                 egui::RichText::new(t("first-run-characters-hint"))
                     .text_style(theme::caption())
-                    .weak(),
+                    .color(crate::ui::theme::secondary(ui)),
             );
             ui.add_space(SPACE_S);
             let mut first = None;

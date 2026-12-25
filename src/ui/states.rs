@@ -46,7 +46,7 @@ pub fn empty_with_action(
         ui.label(
             egui::RichText::new(icon)
                 .size(40.0)
-                .color(ui.visuals().weak_text_color()),
+                .color(crate::ui::theme::secondary(ui)),
         );
         ui.add_space(SPACE_M);
         ui.label(egui::RichText::new(headline).text_style(h2()));
@@ -54,7 +54,7 @@ pub fn empty_with_action(
         ui.label(
             egui::RichText::new(hint)
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         );
         if let Some(label) = action_label {
             ui.add_space(SPACE_M);
@@ -98,7 +98,7 @@ pub fn error(
         ui.label(
             egui::RichText::new(detail)
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         );
         if let Some(label) = action_label {
             ui.add_space(SPACE_M);

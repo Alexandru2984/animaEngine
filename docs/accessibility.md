@@ -8,15 +8,33 @@ system is the *what*, this document is the *who*.
 
 ### 1. WCAG-graded colour contrast
 
-Every shipped theme is unit-tested against WCAG 2.1 contrast
-thresholds. See [src/ui/theme.rs](../src/ui/theme.rs) `tests` module.
+Every shipped theme is unit-tested against WCAG 2.2 contrast thresholds
+(1.4.3, 1.4.6, 1.4.11). See [src/ui/theme.rs](../src/ui/theme.rs)
+`tests` module. Text is measured where it is actually seen: on the
+frosted settings panel (`PANEL_ALPHA`, about 92 % opaque) over the
+darkest and the lightest desktop there is, and on raised rows and cards
+(`bg_elevated`) — not on the panel's colour alone.
 
-| Theme | Body text on surface | Bar | Semantic on elevated | Bar |
-|-------|----------------------|-----|----------------------|-----|
-| Dark | ≥ 4.5:1 | AA | ≥ 4.5:1 | AA |
-| Light | ≥ 4.5:1 | AA | ≥ 4.5:1 | AA |
-| Dark · High contrast | ≥ 7:1 | **AAA** | ≥ 4.5:1 | AA |
-| Light · High contrast | ≥ 7:1 | **AAA** | ≥ 4.5:1 | AA |
+| Theme | Body and secondary text | Links, status text | Control outlines, tab icons | Accent button label |
+|-------|-------------------------|--------------------|-----------------------------|---------------------|
+| Dark | ≥ 4.5:1 (AA) | ≥ 4.5:1 | ≥ 3:1 | ≥ 4.5:1 |
+| Light | ≥ 4.5:1 (AA) | ≥ 4.5:1 | ≥ 3:1 | ≥ 4.5:1 |
+| Dark · High contrast | ≥ 7:1 (**AAA**) | ≥ 4.5:1 | ≥ 3:1 | ≥ 4.5:1 |
+| Light · High contrast | ≥ 7:1 (**AAA**) | ≥ 4.5:1 | ≥ 3:1 | ≥ 4.5:1 |
+
+Secondary text — hints, captions, counts, a field's placeholder — is the
+palette's `fg_secondary` through `theme::secondary`, never egui's
+`.weak()` / `weak_text_color()`: those mix the text halfway into the
+panel and fell to 4.4:1 in Dark, 3.2:1 in Light and 4.0:1 in Light · High
+contrast. A test fails if either comes back into the settings code. A
+glyph on a coloured control (the ⚙ in edit mode) takes whichever of the
+palette's dark and light text reads better on its fill
+(`theme::readable_on`).
+
+The compositor blends the panel over the desktop on stored (sRGB)
+values, as desktop compositors do for ordinary, non-HDR windows; the
+tests model that. A compositor blending in linear light would show more
+of the desktop through the panel.
 
 CI runs the contrast tests on every PR. A regression that drops
 *any* foreground/background pair below its target threshold fails the

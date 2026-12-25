@@ -35,6 +35,13 @@ pub const RADIUS_SM: u8 = 4;
 pub const RADIUS_MD: u8 = 6;
 pub const RADIUS_LG: u8 = 12;
 
+// ─── the settings panel ────────────────────────────────────────────────
+
+/// The settings panel's fill opacity (of 255): frosted, the desktop shows
+/// through a little. The contrast tests hold every text colour to its bar
+/// on the panel over a black and over a white desktop at this alpha.
+pub const PANEL_ALPHA: u8 = 235;
+
 // ─── typography (logical px) — §2 ──────────────────────────────────────
 
 pub const FONT_H1: f32 = 22.0;
@@ -176,22 +183,30 @@ impl Palette {
 
             fg_primary: Color32::from_rgb(0xE8, 0xEA, 0xEF),
             fg_secondary: Color32::from_rgb(0xA8, 0xAD, 0xB7),
-            fg_muted: Color32::from_rgb(0x6B, 0x72, 0x80),
+            // The inactive tabs' icons and (as `border_strong`) every
+            // control's outline: 3:1 on the panel over any desktop
+            // (WCAG 1.4.11). #6B7280 gave 2.6:1 over a white one.
+            fg_muted: Color32::from_rgb(0x77, 0x7F, 0x8D),
             fg_inverse: Color32::from_rgb(0x15, 0x18, 0x1E),
 
-            accent_base: Color32::from_rgb(0x7C, 0x8E, 0xFF),
+            // Links and accent text: 4.5:1 over any desktop (#7C8EFF gave
+            // 4.3:1 over a white one).
+            accent_base: Color32::from_rgb(0x84, 0x95, 0xFF),
             accent_hover: Color32::from_rgb(0x9A, 0xA8, 0xFF),
             // accent.base at ~13 % alpha
-            accent_subtle: Color32::from_rgba_unmultiplied(0x7C, 0x8E, 0xFF, 0x22),
+            accent_subtle: Color32::from_rgba_unmultiplied(0x84, 0x95, 0xFF, 0x22),
 
             semantic_success: Color32::from_rgb(0x5B, 0xCB, 0x7B),
             semantic_warn: Color32::from_rgb(0xE8, 0xB2, 0x3C),
-            semantic_error: Color32::from_rgb(0xF2, 0x65, 0x65),
+            // #F26565 gave 4.1:1 over a white desktop.
+            semantic_error: Color32::from_rgb(0xF3, 0x76, 0x76),
             semantic_info: Color32::from_rgb(0x5F, 0xA8, 0xE8),
 
             border_subtle: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 0x0F),
-            border_strong: Color32::from_rgba_unmultiplied(0xFF, 0xFF, 0xFF, 0x22),
-            border_focus: Color32::from_rgb(0x7C, 0x8E, 0xFF),
+            // Solid, as the high-contrast themes': white at 13 % left a
+            // checkbox or a text field 1.5:1 against the panel.
+            border_strong: Color32::from_rgb(0x77, 0x7F, 0x8D),
+            border_focus: Color32::from_rgb(0x84, 0x95, 0xFF),
 
             is_dark: true,
         }
@@ -208,24 +223,30 @@ impl Palette {
             // Darker than it looks like it should be. `fg_muted` is what
             // paints the *inactive settings tab icons*, and that tab bar
             // is icon-only — the glyph is the control's whole label, so it
-            // owes WCAG 1.4.11's 3:1 for non-text UI. The old #9CA3AF gave
-            // 2.29:1 by design and measured 2.11:1 once the frosted panel
-            // blended it, while the dark theme's equivalent sat at 3.29:1.
-            fg_muted: Color32::from_rgb(0x7C, 0x83, 0x8F),
+            // owes WCAG 1.4.11's 3:1 for non-text UI, on the frosted panel
+            // over any desktop (#9CA3AF gave 2.1:1, #7C838F 2.9:1 over a
+            // black one). As `border_strong`, every control's outline too.
+            fg_muted: Color32::from_rgb(0x76, 0x7E, 0x8A),
             fg_inverse: Color32::from_rgb(0xFB, 0xFB, 0xFC),
 
-            accent_base: Color32::from_rgb(0x51, 0x63, 0xE8),
+            // Links and accent text: 4.5:1 over any desktop (#5163E8 gave
+            // 3.7:1 over a black one).
+            accent_base: Color32::from_rgb(0x3A, 0x4F, 0xE5),
             accent_hover: Color32::from_rgb(0x6C, 0x7D, 0xF0),
-            accent_subtle: Color32::from_rgba_unmultiplied(0x51, 0x63, 0xE8, 0x1F),
+            accent_subtle: Color32::from_rgba_unmultiplied(0x3A, 0x4F, 0xE5, 0x1F),
 
-            semantic_success: Color32::from_rgb(0x1F, 0x9E, 0x55),
-            semantic_warn: Color32::from_rgb(0xB0, 0x79, 0x00),
-            semantic_error: Color32::from_rgb(0xC7, 0x32, 0x2F),
-            semantic_info: Color32::from_rgb(0x2C, 0x70, 0xC2),
+            // Status text, 4.5:1 over any desktop; they were 2.6, 2.9, 4.1
+            // and 3.8:1 over a black one.
+            semantic_success: Color32::from_rgb(0x16, 0x70, 0x3C),
+            semantic_warn: Color32::from_rgb(0x83, 0x5A, 0x00),
+            semantic_error: Color32::from_rgb(0xB7, 0x2E, 0x2B),
+            semantic_info: Color32::from_rgb(0x27, 0x62, 0xAA),
 
             border_subtle: Color32::from_rgba_unmultiplied(0x00, 0x00, 0x00, 0x0F),
-            border_strong: Color32::from_rgba_unmultiplied(0x00, 0x00, 0x00, 0x1F),
-            border_focus: Color32::from_rgb(0x51, 0x63, 0xE8),
+            // Solid, as the high-contrast themes': black at 12 % left a
+            // checkbox or a text field 1.2:1 against the panel.
+            border_strong: Color32::from_rgb(0x76, 0x7E, 0x8A),
+            border_focus: Color32::from_rgb(0x3A, 0x4F, 0xE5),
 
             is_dark: false,
         }
@@ -487,10 +508,9 @@ pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     )
 }
 
-/// WCAG 2.1 relative luminance for an sRGB triple. Used by the contrast
-/// audit in tests below; will be reused in A.9's automated contrast
-/// regression test.
-#[cfg(test)]
+/// WCAG 2.1 relative luminance for an sRGB triple: for the contrast
+/// tests below, and for picking the label of a filled control
+/// ([`readable_on`]).
 fn relative_luminance(c: Color32) -> f64 {
     let linear = |chan: u8| -> f64 {
         let v = chan as f64 / 255.0;
@@ -503,14 +523,35 @@ fn relative_luminance(c: Color32) -> f64 {
     0.2126 * linear(c.r()) + 0.7152 * linear(c.g()) + 0.0722 * linear(c.b())
 }
 
+/// The colour of text that says less than what is around it — a hint, a
+/// caption, a count, a field's placeholder: the palette's secondary text,
+/// held by the tests to the theme's bar on the panel over any desktop.
+/// Not egui's `.weak()` / `weak_text_color()`, which mix the text colour
+/// halfway into the panel's: 4.4:1 in Dark, 3.2:1 in Light and 4.0:1 in
+/// Light · High contrast, under WCAG 1.4.3 (and the 7:1 that theme keeps).
+pub fn secondary(ui: &egui::Ui) -> Color32 {
+    palette_of(ui.ctx()).fg_secondary
+}
+
 /// WCAG 2.1 contrast ratio between two colours. Range `[1.0, 21.0]`.
 /// AA body text requires ≥ 4.5; large text or UI components ≥ 3.0.
-#[cfg(test)]
 pub fn contrast_ratio(a: Color32, b: Color32) -> f64 {
     let la = relative_luminance(a);
     let lb = relative_luminance(b);
     let (lighter, darker) = if la > lb { (la, lb) } else { (lb, la) };
     (lighter + 0.05) / (darker + 0.05)
+}
+
+/// The palette's dark or light text, whichever reads better on `fill`:
+/// for a glyph or a label on a coloured control, which can then follow
+/// its fill across the themes (the ⚙ button on `semantic_success`).
+pub fn readable_on(fill: Color32, p: &Palette) -> Color32 {
+    let (a, b) = (p.fg_primary, p.fg_inverse);
+    if contrast_ratio(a, fill) >= contrast_ratio(b, fill) {
+        a
+    } else {
+        b
+    }
 }
 
 // ─── tests ────────────────────────────────────────────────────────────
@@ -826,6 +867,146 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Every palette, and the bar its text keeps: AAA for the text of
+    /// the high-contrast themes, AA for the rest (WCAG 1.4.3 / 1.4.6).
+    fn all_palettes() -> [(&'static str, Palette, f64); 4] {
+        [
+            ("dark", Palette::dark(), 4.5),
+            ("light", Palette::light(), 4.5),
+            ("dark HC", Palette::dark_high_contrast(), 7.0),
+            ("light HC", Palette::light_high_contrast(), 7.0),
+        ]
+    }
+
+    /// What text in the settings sits on: the frosted panel over the
+    /// darkest and the lightest desktop there is, and a raised row or
+    /// card (`bg_elevated`, a stripe in the Keybindings tab).
+    ///
+    /// The panel reaches the desktop through the compositor, which blends
+    /// a window's stored (sRGB-encoded) values, as desktop compositors do
+    /// for ordinary, non-HDR windows; within the panel egui blends in
+    /// linear light (`painted_over`).
+    fn grounds(p: &Palette) -> [(&'static str, Color32); 3] {
+        let a = f32::from(PANEL_ALPHA) / 255.0;
+        let over = |desktop: Color32| {
+            let mix = |c: u8, d: u8| (a * f32::from(c) + (1.0 - a) * f32::from(d)).round() as u8;
+            let s = p.bg_surface;
+            Color32::from_rgb(
+                mix(s.r(), desktop.r()),
+                mix(s.g(), desktop.g()),
+                mix(s.b(), desktop.b()),
+            )
+        };
+        [
+            ("panel over black", over(Color32::BLACK)),
+            ("panel over white", over(Color32::WHITE)),
+            ("elevated", p.bg_elevated),
+        ]
+    }
+
+    /// Text, on whatever desktop is behind the panel: the body and the
+    /// secondary text (hints, captions, placeholders — `secondary`) at
+    /// the theme's bar, links and status text at AA. egui's own weak
+    /// text, used before, gave 3.2:1 in Light; the links 3.7:1 and the
+    /// warnings 2.9:1 there over a black desktop.
+    #[test]
+    fn text_holds_its_bar_on_the_panel_over_any_desktop() {
+        for (name, p, bar) in all_palettes() {
+            let roles = [
+                ("fg_primary", p.fg_primary, bar),
+                ("fg_secondary", p.fg_secondary, bar),
+                ("accent_base (links)", p.accent_base, 4.5),
+                ("semantic_success", p.semantic_success, 4.5),
+                ("semantic_warn", p.semantic_warn, 4.5),
+                ("semantic_error", p.semantic_error, 4.5),
+                ("semantic_info", p.semantic_info, 4.5),
+            ];
+            for (ground, under) in grounds(&p) {
+                for (role, colour, least) in roles {
+                    let ratio = contrast_ratio(colour, under);
+                    assert!(
+                        ratio >= least,
+                        "{name}: {role} on the {ground} = {ratio:.2}, wants {least}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// What identifies a control without words — a checkbox's box, a text
+    /// field's edge (`border_strong`, the idle widgets' outline), an
+    /// inactive tab's icon (`fg_muted`) — keeps 3:1 against what it sits
+    /// on (WCAG 1.4.11). The translucent outlines before gave 1.2–1.7:1.
+    #[test]
+    fn control_outlines_and_tab_icons_hold_3_to_1() {
+        for (name, p, _) in all_palettes() {
+            for (ground, under) in grounds(&p) {
+                for (role, colour) in [("border_strong", p.border_strong), ("fg_muted", p.fg_muted)]
+                {
+                    let ratio = contrast_ratio(colour, under);
+                    assert!(ratio >= 3.0, "{name}: {role} on the {ground} = {ratio:.2}");
+                }
+            }
+            let mut style = Style::default();
+            apply_to_style(&mut style, &p, name.contains("HC"));
+            assert_eq!(
+                style.visuals.widgets.inactive.bg_stroke.color, p.border_strong,
+                "{name}"
+            );
+        }
+    }
+
+    /// The label of an accent button — Continue in the welcome — stays
+    /// readable after the accent moved for the links.
+    #[test]
+    fn an_accent_button_keeps_its_label_readable() {
+        for (name, p, _) in all_palettes() {
+            let ratio = contrast_ratio(p.fg_inverse, p.accent_base);
+            assert!(
+                ratio >= 4.5,
+                "{name}: fg_inverse on accent_base = {ratio:.2}"
+            );
+        }
+    }
+
+    /// No settings text goes back to egui's weak colour: `.weak()` and
+    /// `weak_text_color()` mix the text halfway into the panel and fall
+    /// under 4.5:1 (see `secondary`). A placeholder takes the colour too.
+    #[test]
+    fn settings_text_never_uses_egui_weak_colour() {
+        let ui = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ui");
+        let mut found = Vec::new();
+        let mut dirs = vec![ui];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(&dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("theme.rs")
+                {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    let lines: Vec<&str> = text.lines().collect();
+                    for (n, line) in lines.iter().enumerate() {
+                        // The call may run over a few lines once formatted.
+                        let call = lines[n..(n + 4).min(lines.len())].concat();
+                        let placeholder =
+                            line.contains(".hint_text(") && !call.contains("secondary(");
+                        if line.contains(".weak()")
+                            || line.contains("weak_text_color(")
+                            || placeholder
+                        {
+                            found.push(format!("{}:{}", path.display(), n + 1));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "egui's weak colour in settings text: {found:#?}"
+        );
     }
 
     #[test]

@@ -9,26 +9,27 @@ use crate::constants::TOGGLE_BUTTON_SIZE;
 use crate::ui::accessible::AccessibleName;
 use crate::ui::icons;
 
+/// The button's fill and its glyph's colour. Through the theme palette
+/// (V.5/F6): the old inline green/dim pair was invisible to the
+/// high-contrast variants. In edit mode the fill is the success colour and
+/// the glyph whichever of the palette's dark and light text reads better
+/// on it: a fixed dark glyph fell to 2.9:1 once Light's green darkened for
+/// its text (and white-on-green, before that, sat at ~2.1:1).
+fn colours(palette: &crate::ui::theme::Palette, edit_mode: bool) -> (egui::Color32, egui::Color32) {
+    if edit_mode {
+        let fill = palette.semantic_success;
+        (fill, crate::ui::theme::readable_on(fill, palette))
+    } else {
+        (palette.bg_elevated.gamma_multiply(0.85), palette.fg_primary)
+    }
+}
+
 pub fn toggle_button(ctx: &egui::Context, edit_mode: bool) -> bool {
     let size = TOGGLE_BUTTON_SIZE as f32;
     let screen = ctx.screen_rect();
     let pos = egui::pos2(screen.right() - size, 0.0);
 
-    // Through the theme palette (V.5/F6): the old inline green/dim
-    // pair was invisible to the high-contrast variants.
-    let palette = crate::ui::theme::palette_of(ctx);
-    let (bg, glyph) = if edit_mode {
-        // Dark text on the success fill clears WCAG in every variant;
-        // the old white-on-green sat at ~2.1:1.
-        let glyph = if palette.is_dark {
-            palette.bg_base
-        } else {
-            palette.fg_primary
-        };
-        (palette.semantic_success, glyph)
-    } else {
-        (palette.bg_elevated.gamma_multiply(0.85), palette.fg_primary)
-    };
+    let (bg, glyph) = colours(&crate::ui::theme::palette_of(ctx), edit_mode);
     let tooltip = if edit_mode {
         crate::i18n::t("toggle-exit-edit")
     } else {
@@ -65,4 +66,40 @@ pub fn toggle_button(ctx: &egui::Context, edit_mode: bool) -> bool {
             }
         });
     clicked
+}
+
+#[cfg(test)]
+mod tests {
+    use super::colours;
+    use crate::ui::theme::{contrast_ratio, Palette};
+
+    /// The ⚙ is the way back into edit mode and out of it: its glyph keeps
+    /// at least AA text contrast on its fill in both modes, every theme.
+    #[test]
+    fn the_gear_reads_on_its_fill_in_every_theme() {
+        for (name, p) in [
+            ("dark", Palette::dark()),
+            ("light", Palette::light()),
+            ("dark HC", Palette::dark_high_contrast()),
+            ("light HC", Palette::light_high_contrast()),
+        ] {
+            for edit_mode in [false, true] {
+                let (fill, glyph) = colours(&p, edit_mode);
+                // The idle fill is translucent: over the panel's own colour,
+                // and over black and white desktops.
+                for under in [p.bg_surface, egui::Color32::BLACK, egui::Color32::WHITE] {
+                    let a = f32::from(fill.a()) / 255.0;
+                    let mix =
+                        |c: u8, d: u8| (a * f32::from(c) + (1.0 - a) * f32::from(d)).round() as u8;
+                    let shown = egui::Color32::from_rgb(
+                        mix(fill.to_srgba_unmultiplied()[0], under.r()),
+                        mix(fill.to_srgba_unmultiplied()[1], under.g()),
+                        mix(fill.to_srgba_unmultiplied()[2], under.b()),
+                    );
+                    let ratio = contrast_ratio(glyph, shown);
+                    assert!(ratio >= 4.5, "{name}, edit mode {edit_mode}: {ratio:.2}");
+                }
+            }
+        }
+    }
 }

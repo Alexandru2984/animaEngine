@@ -33,7 +33,7 @@ pub(super) fn monitor_mode_picker(
         ui.label(
             egui::RichText::new(t("monitor-no-monitors-detected"))
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         );
         return;
     }
@@ -100,7 +100,7 @@ pub(super) fn monitor_mode_picker(
     ui.label(
         egui::RichText::new(monitor_topology_summary(monitors))
             .text_style(theme::caption())
-            .weak(),
+            .color(crate::ui::theme::secondary(ui)),
     );
 }
 

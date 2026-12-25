@@ -41,7 +41,7 @@ pub(super) fn library_tab(
         ui.label(
             egui::RichText::new(t("library-import-shimeji-hint"))
                 .small()
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         );
         let path_id = egui::Id::new("anima.shimeji.import_path");
         let mut path: String = ui
@@ -50,7 +50,10 @@ pub(super) fn library_tab(
             .unwrap_or_default();
         ui.horizontal(|ui| {
             let edit = egui::TextEdit::singleline(&mut path)
-                .hint_text("~/Downloads/MyMascot")
+                .hint_text(
+                    egui::RichText::new("~/Downloads/MyMascot")
+                        .color(crate::ui::theme::secondary(ui)),
+                )
                 .char_limit(512)
                 .desired_width(200.0);
             let field = ui.add(edit);
@@ -117,7 +120,10 @@ pub(super) fn library_tab(
         let placeholder = t("library-search-placeholder");
         let field = ui.add(
             egui::TextEdit::singleline(&mut query)
-                .hint_text(placeholder.as_str())
+                .hint_text(
+                    egui::RichText::new(placeholder.as_str())
+                        .color(crate::ui::theme::secondary(ui)),
+                )
                 .desired_width(ui.available_width())
                 .char_limit(256),
         );
@@ -150,14 +156,14 @@ pub(super) fn library_tab(
         ui.label(
             egui::RichText::new(count)
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         );
         return;
     }
     ui.label(
         egui::RichText::new(count)
             .text_style(theme::caption())
-            .weak(),
+            .color(crate::ui::theme::secondary(ui)),
     );
     ui.add_space(SPACE_S);
 
@@ -175,7 +181,7 @@ fn builtin_characters(ui: &mut egui::Ui, outcome: &mut Option<LibraryOutcome>) {
     ui.label(
         egui::RichText::new(t("library-builtin-hint"))
             .text_style(theme::caption())
-            .weak(),
+            .color(crate::ui::theme::secondary(ui)),
     );
     ui.add_space(SPACE_XS);
     let add = t("library-add-to-scene");
@@ -387,7 +393,7 @@ fn library_row(ui: &mut egui::Ui, asset: &LibraryAsset, outcome: &mut Option<Lib
                     ui.label(
                         egui::RichText::new(kind_label)
                             .text_style(theme::caption())
-                            .weak(),
+                            .color(crate::ui::theme::secondary(ui)),
                     );
                 });
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

@@ -596,7 +596,7 @@ fn chosen_apps_controls(ui: &mut egui::Ui, apps: &mut Vec<String>) -> bool {
                 ui.label(
                     egui::RichText::new(t("appearance-apps-none-open"))
                         .text_style(theme::caption())
-                        .weak(),
+                        .color(crate::ui::theme::secondary(ui)),
                 );
             }
             for app in &open {
@@ -739,7 +739,7 @@ fn away_controls(ui: &mut egui::Ui, away: super::AwayControls<'_>) -> bool {
             egui::Label::new(
                 egui::RichText::new(t("appearance-away-unavailable"))
                     .text_style(crate::ui::theme::caption())
-                    .color(ui.visuals().weak_text_color()),
+                    .color(crate::ui::theme::secondary(ui)),
             )
             .wrap(),
         );

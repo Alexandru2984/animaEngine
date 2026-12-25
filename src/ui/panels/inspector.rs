@@ -101,7 +101,7 @@ pub(super) fn inspector_tab(
                 ui.label(
                     egui::RichText::new(crate::i18n::t_args("inspector-multi-selected", &args))
                         .text_style(theme::caption())
-                        .color(ui.visuals().weak_text_color()),
+                        .color(crate::ui::theme::secondary(ui)),
                 );
                 ui.add_space(SPACE_XS);
                 arrange_picked = super::arrange::arrange_buttons(ui, also_selected + 1);
@@ -178,7 +178,7 @@ fn entity_inspector(
         egui::RichText::new(format!("id: {}", entity.id))
             .text_style(egui::TextStyle::Monospace)
             .text_style(theme::caption())
-            .weak(),
+            .color(crate::ui::theme::secondary(ui)),
     );
     ui.add_space(SPACE_M);
 
@@ -254,7 +254,11 @@ fn entity_inspector(
                 change.any_field = true;
             }
             if let Some(hint) = group_hint {
-                ui.label(egui::RichText::new(hint).small().weak());
+                ui.label(
+                    egui::RichText::new(hint)
+                        .small()
+                        .color(crate::ui::theme::secondary(ui)),
+                );
             }
         },
     );
@@ -367,7 +371,7 @@ fn talk_controls(ui: &mut egui::Ui, entity: &mut crate::entity::Entity) -> bool 
         egui::Label::new(
             egui::RichText::new(t("inspector-talk-hint"))
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         )
         .wrap(),
     );
@@ -390,7 +394,10 @@ fn talk_controls(ui: &mut egui::Ui, entity: &mut crate::entity::Entity) -> bool 
         .unwrap_or_else(|| entity.talk.phrases.join("\n"));
     let field = ui.add(
         egui::TextEdit::multiline(&mut text)
-            .hint_text(t("inspector-talk-placeholder"))
+            .hint_text(
+                egui::RichText::new(t("inspector-talk-placeholder"))
+                    .color(crate::ui::theme::secondary(ui)),
+            )
             .desired_rows(4)
             .desired_width(f32::INFINITY),
     );
@@ -400,7 +407,7 @@ fn talk_controls(ui: &mut egui::Ui, entity: &mut crate::entity::Entity) -> bool 
         egui::Label::new(
             egui::RichText::new(crate::placeholders::hint())
                 .text_style(theme::caption())
-                .weak(),
+                .color(crate::ui::theme::secondary(ui)),
         )
         .wrap(),
     );
@@ -585,7 +592,7 @@ fn sound_controls(ui: &mut egui::Ui, entity: &mut crate::entity::Entity) -> bool
             egui::Label::new(
                 egui::RichText::new(crate::i18n::t_args("inspector-sound-hint", &args))
                     .text_style(theme::caption())
-                    .weak(),
+                    .color(crate::ui::theme::secondary(ui)),
             )
             .wrap(),
         );
@@ -752,14 +759,14 @@ fn script_controls(
     ui.label(
         egui::RichText::new(t_args("behavior-script-path-hint", &path_args))
             .text_style(theme::caption())
-            .color(ui.visuals().weak_text_color()),
+            .color(crate::ui::theme::secondary(ui)),
     );
 
     ui.add_space(SPACE_S);
     let params_label = ui.label(
         egui::RichText::new(t("behavior-script-params"))
             .text_style(theme::caption())
-            .weak(),
+            .color(crate::ui::theme::secondary(ui)),
     );
 
     // Collected and applied after the loop: the rows borrow `params`.
@@ -804,7 +811,10 @@ fn script_controls(
         // "name", but a hint is not a name to a screen reader.
         ui.add(
             egui::TextEdit::singleline(&mut draft)
-                .hint_text(t("behavior-script-param-name"))
+                .hint_text(
+                    egui::RichText::new(t("behavior-script-param-name"))
+                        .color(crate::ui::theme::secondary(ui)),
+                )
                 .desired_width(110.0),
         )
         .labelled_by(params_label.id);
@@ -947,7 +957,7 @@ fn behavior_picker(ui: &mut egui::Ui, behavior: &mut Behavior, others: Others<'_
                             ui.label(
                                 egui::RichText::new(t("inspector-follow-none-free"))
                                     .text_style(theme::caption())
-                                    .weak(),
+                                    .color(crate::ui::theme::secondary(ui)),
                             );
                         }
                         for (id, name) in leaders {
@@ -1012,7 +1022,7 @@ fn behavior_picker(ui: &mut egui::Ui, behavior: &mut Behavior, others: Others<'_
                 egui::Label::new(
                     egui::RichText::new(t("inspector-tag-hint"))
                         .text_style(theme::caption())
-                        .weak(),
+                        .color(crate::ui::theme::secondary(ui)),
                 )
                 .wrap(),
             );
@@ -1073,7 +1083,7 @@ fn behavior_picker(ui: &mut egui::Ui, behavior: &mut Behavior, others: Others<'_
                     egui::Label::new(
                         egui::RichText::new(t("behavior-follow-edit-mode-only"))
                             .text_style(theme::caption())
-                            .weak(),
+                            .color(crate::ui::theme::secondary(ui)),
                     )
                     .wrap(),
                 );
@@ -1100,7 +1110,7 @@ fn behavior_picker(ui: &mut egui::Ui, behavior: &mut Behavior, others: Others<'_
             ui.label(
                 egui::RichText::new(t("inspector-wander-box"))
                     .small()
-                    .weak(),
+                    .color(crate::ui::theme::secondary(ui)),
             );
             ui.horizontal(|ui| {
                 ui.label(t("inspector-x"));

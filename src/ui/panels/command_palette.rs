@@ -178,7 +178,10 @@ pub fn command_palette(
                     let placeholder = crate::i18n::t("palette-search-placeholder");
                     let response = ui.add(
                         egui::TextEdit::singleline(&mut query)
-                            .hint_text(placeholder.as_str())
+                            .hint_text(
+                                egui::RichText::new(placeholder.as_str())
+                                    .color(crate::ui::theme::secondary(ui)),
+                            )
                             .desired_width(380.0)
                             .char_limit(256),
                     );
@@ -199,7 +202,7 @@ pub fn command_palette(
                 ui.separator();
 
                 let font = egui::TextStyle::Body.resolve(ui.style());
-                let (strong, weak) = (ui.visuals().text_color(), ui.visuals().weak_text_color());
+                let (strong, weak) = (ui.visuals().text_color(), crate::ui::theme::secondary(ui));
                 egui::ScrollArea::vertical()
                     .max_height(LIST_HEIGHT)
                     .show(ui, |ui| {
@@ -236,7 +239,7 @@ pub fn command_palette(
                 ui.label(
                     egui::RichText::new(crate::i18n::t("palette-footer-hint"))
                         .text_style(theme::caption())
-                        .weak(),
+                        .color(crate::ui::theme::secondary(ui)),
                 );
             });
         });
