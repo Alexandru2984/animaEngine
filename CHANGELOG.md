@@ -16,6 +16,14 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with no restart. A line under the checkbox says when the desktop is
   the reason.
 
+### Fixed
+
+- **Shift+Tab moves back through the settings on native Wayland.** With
+  Shift held, the keyboard reports Tab under another name, which the
+  native Wayland backend did not know. So Shift+Tab did nothing there,
+  and the focus could only go forward. The X11 backend was not
+  affected.
+
 ## [1.6.0] — 2026-11-30
 
 A release about trust. Files from elsewhere — videos, sounds, pictures,

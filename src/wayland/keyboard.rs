@@ -63,7 +63,10 @@ pub fn keysym_to_egui_key(keysym: Keysym) -> Option<egui::Key> {
         Keysym::_9 => E::Num9,
         // ── Named control keys
         Keysym::Escape => E::Escape,
-        Keysym::Tab => E::Tab,
+        // With Shift held, xkb turns Tab into `ISO_Left_Tab`. Unmapped,
+        // Shift+Tab was no key at all here, and the focus could only go
+        // forward (WCAG 2.1.1); egui reads the Shift from the modifiers.
+        Keysym::Tab | Keysym::ISO_Left_Tab => E::Tab,
         Keysym::Return | Keysym::KP_Enter => E::Enter,
         Keysym::BackSpace => E::Backspace,
         Keysym::Delete => E::Delete,
@@ -263,6 +266,17 @@ mod tests {
         assert_eq!(
             keysym_to_egui_key(Keysym::Right),
             Some(egui::Key::ArrowRight)
+        );
+    }
+
+    /// Shift+Tab arrives as `ISO_Left_Tab` and must still be Tab, or the
+    /// settings panel's focus cannot go back.
+    #[test]
+    fn shift_tab_is_tab() {
+        assert_eq!(keysym_to_egui_key(Keysym::Tab), Some(egui::Key::Tab));
+        assert_eq!(
+            keysym_to_egui_key(Keysym::ISO_Left_Tab),
+            Some(egui::Key::Tab)
         );
     }
 
