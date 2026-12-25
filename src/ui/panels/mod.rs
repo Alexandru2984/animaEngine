@@ -730,6 +730,7 @@ mod tests {
     /// else the labels of the nodes it is labelled by; for a button, a
     /// checkbox, a radio button, a link or a menu item with none given,
     /// the text inside it. A label node's name is its value.
+    #[cfg(unix)]
     fn reader_name(
         nodes: &std::collections::HashMap<egui::accesskit::NodeId, egui::accesskit::Node>,
         id: egui::accesskit::NodeId,
@@ -788,7 +789,9 @@ mod tests {
     /// drops icon glyphs a reader cannot say); every control a reader can
     /// land on that is not hidden must have something to be called. The
     /// sections that fold are all open, and the Inspector is looked at
-    /// with a character selected and with none.
+    /// with a character selected and with none. Unix: the bridge is
+    /// AT-SPI's (`crate::a11y`); on Windows accesskit_winit speaks UIA.
+    #[cfg(unix)]
     #[test]
     fn every_control_in_every_tab_has_a_name() {
         use egui::accesskit::Role;
