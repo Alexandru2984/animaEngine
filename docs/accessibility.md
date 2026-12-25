@@ -224,8 +224,9 @@ Everything in edit mode can be reached from the keyboard (1.5, checked
 on both backends):
 
 - `Super+Alt+A` opens edit mode. `Tab` moves through the settings
-  panel, `Enter` or `Space` presses what has the focus, and `Esc` gives
-  the keyboard back to the scene, still in edit mode.
+  panel and `Shift+Tab` back, `Enter` or `Space` presses what has the
+  focus, and `Esc` gives the keyboard back to the scene, still in edit
+  mode.
 - A character is picked in the Scene tab's list: `Tab` to its name and
   `Enter`; `Shift+Enter` adds it to the selection, or removes it. With
   the keyboard back on the scene, `N` steps through them and `Ctrl+A`
@@ -295,6 +296,32 @@ A field with a separate label before it — `ui.label(…)`, then a
 with egui's `.labelled_by(label.id)`, as the Inspector's z-index does.
 
 The lint is informal — please keep it.
+
+### 7. Moving content can be paused, stopped and hidden (2.2.2)
+
+The characters move on their own, for as long as the app runs, beside
+whatever else is on the screen. That is the case 2.2.2 is about. Pause
+and Hide work from any app, with no edit mode; the rest are in edit
+mode or the tray menu:
+
+- **Pause:** `Super+Alt+P`, a global shortcut. It is also "Toggle
+  play/pause" in the tray menu, and `Space` in edit mode. Pausing stops
+  every character's frames and behaviour at once. Pressing it again
+  resumes.
+- **Hide:** `Super+Alt+H`, global, or "Hide overlay" in the tray menu.
+  Nothing is drawn until it is shown again.
+- **Snooze:** for some minutes or until morning, in the tray menu or
+  the command palette. A key can be bound to it in Keybindings.
+- **Less motion:** Reduce motion in Appearance, or the desktop's own
+  setting (section 3). Decorative movement stops; the scene goes on.
+- **One character:** Visible in the Inspector (`V`), or remove it.
+- **Stop:** Quit, in the tray menu, or `Q` in edit mode.
+
+The global shortcuts go through the desktop's GlobalShortcuts portal,
+or an X11 grab. Where neither exists (sway, Hyprland, river), the tray
+menu and the D-Bus methods (`HideOverlay`, `ToggleGlobalPlayback`) are
+still there. [wayland.md](wayland.md) has the lines that bind them to a
+key in the compositor.
 
 ## Non-goals (deliberately not done)
 
