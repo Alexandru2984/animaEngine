@@ -82,7 +82,7 @@ impl SurfaceEgui {
         pixels_per_point: f32,
         events: Vec<egui::Event>,
         modifiers: egui::Modifiers,
-        build_ui: F,
+        mut build_ui: F,
     ) -> egui::PlatformOutput
     where
         F: FnMut(&egui::Context),
@@ -120,7 +120,10 @@ impl SurfaceEgui {
             system_theme: None,
         };
 
-        let full_output = self.context.run(raw_input, build_ui);
+        let full_output = self.context.run(raw_input, |ctx| {
+            build_ui(ctx);
+            crate::ui::theme::paint_focus_ring(ctx);
+        });
         // `Duration::MAX` means "not unless something happens"; the add
         // overflows then, and there is nothing to schedule.
         self.repaint_at = full_output

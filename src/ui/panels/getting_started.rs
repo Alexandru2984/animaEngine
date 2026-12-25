@@ -197,14 +197,6 @@ fn tile(ui: &mut egui::Ui, name: &str, on: bool) -> egui::Response {
     };
     let painter = ui.painter();
     painter.rect(rect, RADIUS_MD, fill, stroke, egui::StrokeKind::Inside);
-    if response.has_focus() {
-        painter.rect_stroke(
-            rect.expand(2.0),
-            RADIUS_MD,
-            egui::Stroke::new(2.0_f32, palette.border_focus),
-            egui::StrokeKind::Outside,
-        );
-    }
     let picture = egui::Rect::from_center_size(
         egui::pos2(rect.center().x, rect.top() + 6.0 + 30.0),
         egui::vec2(60.0, 60.0),

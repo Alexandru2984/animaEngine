@@ -542,6 +542,48 @@ pub fn contrast_ratio(a: Color32, b: Color32) -> f64 {
     (lighter + 0.05) / (darker + 0.05)
 }
 
+/// Clear space between a focused widget and its ring.
+pub const FOCUS_RING_GAP: f32 = 2.0;
+
+/// The keyboard focus ring, around whatever has the focus (WCAG 2.4.7,
+/// 2.4.11). egui shows focus with its "active" look: a 2 px accent
+/// border on a button, but hardly anything on a slider's handle or a
+/// collapsing header, and nothing on a widget painted by hand (the
+/// settings tabs). So every egui pass ends here (`EguiRenderer`,
+/// `SurfaceEgui`) and draws one ring around the focused widget. It uses
+/// the theme's focus stroke: 2 px, 3 px in high contrast, of
+/// `border_focus`, which holds 3:1 on the panel
+/// (`control_outlines_and_tab_icons_hold_3_to_1`). The ring stands
+/// [`FOCUS_RING_GAP`] clear of the widget's visible part, on the
+/// widget's own layer, so a popup still covers it. It is pulled in at
+/// the screen's edges, so the ⚙ in the corner shows it too. egui gives
+/// focus on a click only to text and number fields, which show it
+/// anyway, so in practice the ring is for the keyboard.
+pub fn paint_focus_ring(ctx: &egui::Context) {
+    let Some(id) = ctx.memory(|m| m.focused()) else {
+        return;
+    };
+    let Some(widget) = ctx.read_response(id) else {
+        return;
+    };
+    // The part not clipped away: a widget scrolled half out of view
+    // gets its ring around what is left.
+    let visible = widget.interact_rect;
+    if !visible.is_positive() {
+        return;
+    }
+    let width = ctx.style().visuals.widgets.active.bg_stroke.width;
+    let ring = visible
+        .expand(FOCUS_RING_GAP + width)
+        .intersect(ctx.screen_rect());
+    ctx.layer_painter(widget.layer_id).rect_stroke(
+        ring,
+        f32::from(RADIUS_MD) + FOCUS_RING_GAP,
+        Stroke::new(width, palette_of(ctx).border_focus),
+        egui::StrokeKind::Inside,
+    );
+}
+
 /// The palette's dark or light text, whichever reads better on `fill`:
 /// for a glyph or a label on a coloured control, which can then follow
 /// its fill across the themes (the ⚙ button on `semantic_success`).
@@ -943,8 +985,11 @@ mod tests {
     fn control_outlines_and_tab_icons_hold_3_to_1() {
         for (name, p, _) in all_palettes() {
             for (ground, under) in grounds(&p) {
-                for (role, colour) in [("border_strong", p.border_strong), ("fg_muted", p.fg_muted)]
-                {
+                for (role, colour) in [
+                    ("border_strong", p.border_strong),
+                    ("fg_muted", p.fg_muted),
+                    ("border_focus (the focus ring)", p.border_focus),
+                ] {
                     let ratio = contrast_ratio(colour, under);
                     assert!(ratio >= 3.0, "{name}: {role} on the {ground} = {ratio:.2}");
                 }
@@ -955,6 +1000,101 @@ mod tests {
                 style.visuals.widgets.inactive.bg_stroke.color, p.border_strong,
                 "{name}"
             );
+        }
+    }
+
+    use egui::{Pos2, Rect};
+
+    /// The rings `paint_focus_ring` drew in a pass: rectangle strokes in
+    /// the focus colour with its corners. (A focused button's own border
+    /// can be in that colour too, with the widgets' corners.)
+    fn focus_rings(out: &egui::FullOutput, p: &Palette) -> Vec<(Rect, f32)> {
+        let corners = CornerRadius::from(f32::from(RADIUS_MD) + FOCUS_RING_GAP);
+        out.shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Rect(r)
+                    if r.stroke.color == p.border_focus && r.corner_radius == corners =>
+                {
+                    Some((r.rect, r.stroke.width))
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Whatever has the keyboard focus gets the ring, around it: a slider,
+    /// whose handle egui's own look hardly changes, and the ⚙-like button
+    /// in the screen's corner, whose ring stays on screen. Nothing focused,
+    /// no ring.
+    #[test]
+    fn the_focused_widget_gets_a_ring_on_screen() {
+        for &theme in Theme::ALL {
+            let p = theme.palette();
+            let ctx = egui::Context::default();
+            let input = || egui::RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0))),
+                ..Default::default()
+            };
+            let mut value = 0.5_f32;
+            // One pass: the full output, and the slider's and the corner
+            // button's places.
+            let mut frame = |focus: Option<usize>| {
+                let mut rects = (Rect::NOTHING, Rect::NOTHING);
+                let out = ctx.run(input(), |ctx| {
+                    apply(ctx, theme);
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        // Without its number field, which `add` would unite
+                        // with the rail into one bigger rect.
+                        let slider =
+                            ui.add(egui::Slider::new(&mut value, 0.0..=1.0).show_value(false));
+                        if focus == Some(0) {
+                            slider.request_focus();
+                        }
+                        rects.0 = slider.rect;
+                    });
+                    egui::Area::new(egui::Id::new("corner"))
+                        .fixed_pos(Pos2::new(356.0, 0.0))
+                        .show(ctx, |ui| {
+                            let corner = ui.add_sized([44.0, 44.0], egui::Button::new("⚙"));
+                            if focus == Some(1) {
+                                corner.request_focus();
+                            }
+                            rects.1 = corner.rect;
+                        });
+                    paint_focus_ring(ctx);
+                });
+                (out, rects)
+            };
+            let (out, _) = frame(None);
+            assert!(
+                focus_rings(&out, &p).is_empty(),
+                "{theme:?}: a ring with no focus"
+            );
+
+            let width = if theme.is_high_contrast() { 3.0 } else { 2.0 };
+            frame(Some(0));
+            let (out, (slider, _)) = frame(None);
+            let rings = focus_rings(&out, &p);
+            assert_eq!(rings.len(), 1, "{theme:?}: {rings:?}");
+            let (ring, w) = rings[0];
+            assert_eq!(w, width, "{theme:?}");
+            assert!(
+                ring.contains_rect(slider.expand(FOCUS_RING_GAP)),
+                "{theme:?}"
+            );
+
+            frame(Some(1));
+            let (out, (_, corner)) = frame(None);
+            let rings = focus_rings(&out, &p);
+            assert_eq!(rings.len(), 1, "{theme:?}: {rings:?}");
+            let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0));
+            assert!(
+                screen.contains_rect(rings[0].0),
+                "{theme:?}: {:?}",
+                rings[0].0
+            );
+            assert!(rings[0].0.left() < corner.left(), "{theme:?}");
         }
     }
 

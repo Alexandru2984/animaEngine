@@ -232,7 +232,7 @@ impl EguiRenderer {
         queue: &wgpu::Queue,
         view: &wgpu::TextureView,
         size_in_pixels: [u32; 2],
-        build_ui: F,
+        mut build_ui: F,
     ) where
         F: FnMut(&egui::Context),
     {
@@ -246,7 +246,10 @@ impl EguiRenderer {
         self.context.disable_accesskit();
         let raw_input = self.state.take_egui_input(window);
         #[cfg_attr(not(unix), allow(unused_mut))]
-        let mut full_output = self.context.run(raw_input, build_ui);
+        let mut full_output = self.context.run(raw_input, |ctx| {
+            build_ui(ctx);
+            crate::ui::theme::paint_focus_ring(ctx);
+        });
         // `Duration::MAX` means "not unless something happens"; the add
         // overflows then, and there is nothing to schedule.
         self.repaint_at = full_output

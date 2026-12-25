@@ -42,12 +42,25 @@ build — colour drift can never silently make the UI harder to read.
 
 ### 2. Visible focus indicators
 
-Standard themes draw the focus ring with a 2 px accent stroke; the
-high-contrast variants use 3 px (still using `accent_base`, which is
-guaranteed ≥ 7:1 on the surface they sit on). The focus ring is the
-sole signal animaEngine sends to keyboard-only users about "you are
-here" — it is never disabled, never hover-only, never colour-only
-(the stroke width itself is a non-colour cue).
+Whatever has the keyboard focus gets a ring around it: 2 px of
+`border_focus` in the standard themes, 3 px in the high-contrast ones,
+2 px clear of the widget (`theme::paint_focus_ring`). Every egui pass
+ends by drawing it, on both backends and on every surface (the panel,
+a menu on another monitor), so it does not depend on how a widget
+paints itself. egui's own "active" look is a 2 px accent border on a
+button, but on a slider only its handle tints, and on a collapsing
+header only its arrow grows. The settings tabs, painted by hand, showed
+no focus at all until the ring was drawn this way (2.4.7). The ring
+sits on the focused widget's own layer, so an open popup still covers
+it. It goes round the part of the widget that is not scrolled away,
+and it is pulled in at the screen's edges, so the ⚙ in the corner shows
+it whole (2.4.11). `border_focus` holds 3:1 against the panel over any
+desktop (1.4.11, `control_outlines_and_tab_icons_hold_3_to_1`). The
+ring is the sole signal animaEngine sends to keyboard-only users about
+"you are here". It is never disabled, never hover-only and never
+colour-only (the stroke itself is a shape, not a tint). egui gives
+focus on a click only to text and number fields, which show it anyway,
+so a mouse user does not see rings appear on buttons.
 
 ### 3. Reduced-motion default for HC
 

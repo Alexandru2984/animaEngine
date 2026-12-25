@@ -23,6 +23,13 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   native Wayland backend did not know. So Shift+Tab did nothing there,
   and the focus could only go forward. The X11 backend was not
   affected.
+- **You can always see which control has the keyboard focus.** A ring
+  in the theme's focus colour now goes round whatever has the focus.
+  Before, the settings tabs showed no focus at all. A slider showed
+  only a faint tint on its handle, and a section's header only a
+  slightly bigger arrow. The ring is thicker in the high-contrast
+  themes. It stays on screen at its edges, so the ⚙ in the corner
+  shows it whole.
 
 ## [1.6.0] — 2026-11-30
 
