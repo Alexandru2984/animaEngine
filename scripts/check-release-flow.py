@@ -8,8 +8,9 @@ verbatim in a temporary folder on stub artifacts named as the build
 scripts name them; the artifacts pass between the jobs as
 upload/download-artifact v4 pass them (`name`, then `pattern` +
 `merge-multiple` into one folder); the attest subject paths and the
-files `gh release create` names are then expanded against what arrived.
-The builds themselves are not run. Needs PyYAML."""
+files `gh release create` names are then expanded against what arrived,
+and the draft step runs with a stub `gh` that keeps the notes it is
+given. The builds themselves are not run. Needs PyYAML."""
 import fnmatch, glob, os, re, shutil, subprocess, sys, tempfile
 import shlex
 import yaml
@@ -32,8 +33,8 @@ def step(job, name):
             return s
     raise SystemExit(f"no step {name!r} in {job}")
 
-def run(script, cwd):
-    env = {**os.environ, "GITHUB_REF_NAME": TAG}
+def run(script, cwd, extra_env=None):
+    env = {**os.environ, "GITHUB_REF_NAME": TAG, **(extra_env or {})}
     r = subprocess.run(["bash", "-eo", "pipefail", "-c", script], cwd=cwd, env=env,
                        capture_output=True, text=True)
     if r.returncode:
@@ -102,6 +103,31 @@ files = [w for w in re.findall(r'"?(dist/[^\s"\\]+)"?', create)]
 expanded = [glob.glob(os.path.join(ws, f.replace("$GITHUB_REF_NAME", TAG))) for f in files]
 check("every file gh release create names exists", all(len(e) == 1 for e in expanded),
       [os.path.basename(e[0]) if e else f for e, f in zip(expanded, files)])
+
+# The step as written, with a `gh` that keeps the notes it is handed: a
+# release page resolves relative links against /releases/, so they must
+# arrive absolute at the tag, and links in code untouched.
+stub = os.path.join(root, "stub-bin"); os.makedirs(stub)
+with open(os.path.join(stub, "gh"), "w") as f:
+    f.write('#!/bin/sh\nwhile [ $# -gt 0 ]; do\n'
+            '  if [ "$1" = --notes-file ]; then cp "$2" "$NOTES_SENT"; fi; shift\ndone\n')
+os.chmod(os.path.join(stub, "gh"), 0o755)
+os.makedirs(os.path.join(ws, "scripts")); os.makedirs(os.path.join(ws, "docs", "release-notes"))
+shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), "release-notes.py"),
+            os.path.join(ws, "scripts"))
+notes = (f"# animaEngine {VER}\n\nSee [the guide](../accessibility.md) and "
+         "[every change](../../CHANGELOG.md#top); `[kept](a.md)`.\n\n```\n[kept](b.md)\n```\n")
+with open(os.path.join(ws, "docs", "release-notes", f"{TAG}.md"), "w") as f:
+    f.write(notes)
+sent = os.path.join(root, "notes-sent.md"); temp = os.path.join(root, "runner-temp"); os.makedirs(temp)
+check("publish: create the draft (gh stubbed)", run(create, ws, {
+    "PATH": stub + os.pathsep + os.environ["PATH"], "GITHUB_REPOSITORY": "owner/repo",
+    "RUNNER_TEMP": temp, "NOTES_SENT": sent}))
+blob = f"https://github.com/owner/repo/blob/{TAG}"
+want = (notes.replace("](../accessibility.md)", f"]({blob}/docs/accessibility.md)")
+             .replace("](../../CHANGELOG.md#top)", f"]({blob}/CHANGELOG.md#top)"))
+got = open(sent).read() if os.path.exists(sent) else None
+check("the draft's notes link at the tag, code untouched", got == want, None if got == want else got)
 shutil.rmtree(root)
 print(f"== {sum(results)}/{len(results)} as expected")
 sys.exit(0 if all(results) else 1)

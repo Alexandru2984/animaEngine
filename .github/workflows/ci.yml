@@ -329,6 +329,17 @@ jobs:
       # named bare is looked for first beside the installer, in
       # Downloads as a rule (SEC-001).
       - run: python3 scripts/check-installer.py
+      # What release.yml puts on the release page: the notes, their
+      # relative links made absolute at the tag (the resolver's own
+      # examples). The notes of Cargo.toml's version may link only to
+      # files the tree has — a release commit is pushed before its tag.
+      - name: Release notes
+        run: |
+          python3 -m doctest scripts/release-notes.py
+          VER="$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)"
+          if [ -f "docs/release-notes/v$VER.md" ]; then
+            python3 scripts/release-notes.py check "docs/release-notes/v$VER.md"
+          fi
 
   build:
     name: release build
