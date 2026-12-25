@@ -62,6 +62,13 @@ colour-only (the stroke itself is a shape, not a tint). egui gives
 focus on a click only to text and number fields, which show it anyway,
 so a mouse user does not see rings appear on buttons.
 
+Tab also never rests where nothing shows. egui lets it stop on two
+parts of a scroll area whose contents do not fit: the area that is
+dragged to scroll, before them, and the scroll bar, after them. Neither
+draws focus, and a screen reader hears of neither.
+[src/ui/focus.rs](../src/ui/focus.rs) notes those parts and, when the
+focus lands on one, sends one more Tab the same way.
+
 ### 3. Reduced-motion default for HC
 
 High-contrast themes also imply *no animation*: `Style::animation_time

@@ -587,7 +587,7 @@ pub fn settings(
             // last row of a long tab, which could not be scrolled to.
             let footer =
                 ui.text_style_height(&theme::caption()) + SPACE_S + ui.spacing().item_spacing.y;
-            egui::ScrollArea::vertical()
+            let scrolled = egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
                 .max_height((ui.available_height() - footer).max(0.0))
                 .show(ui, |ui| {
@@ -679,6 +679,8 @@ pub fn settings(
                     }
                     keep_focus_in_view(ui);
                 });
+            // Tab rests on none of its parts that nothing shows.
+            crate::ui::focus::note_scroll_area(ui.ctx(), scrolled.id);
 
             // ── Sticky footer with entity count ───────────────────────
             ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {

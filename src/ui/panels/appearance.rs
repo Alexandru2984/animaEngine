@@ -367,7 +367,7 @@ fn licences_window(ctx: &egui::Context, open: &mut bool) {
             if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
                 closed = true;
             }
-            egui::ScrollArea::both()
+            let scrolled = egui::ScrollArea::both()
                 .auto_shrink([false, false])
                 .show_rows(ui, row, lines.len(), |ui, range| {
                     if step != 0.0 {
@@ -379,6 +379,7 @@ fn licences_window(ctx: &egui::Context, open: &mut bool) {
                         ui.add(egui::Label::new(egui::RichText::new(*line).monospace()).extend());
                     }
                 });
+            crate::ui::focus::note_scroll_area(ui.ctx(), scrolled.id);
         });
     if closed {
         *open = false;

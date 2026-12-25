@@ -30,6 +30,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   slightly bigger arrow. The ring is thicker in the high-contrast
   themes. It stays on screen at its edges, so the ⚙ in the corner
   shows it whole.
+- **Tab no longer stops where nothing shows.** On the Scene,
+  Appearance and Keybindings tabs, Tab stopped twice each round on
+  parts of the scroll area that show nothing, and a screen reader said
+  nothing there.
 
 ## [1.6.0] — 2026-11-30
 

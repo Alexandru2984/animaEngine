@@ -92,7 +92,7 @@ impl SurfaceEgui {
             size_in_pixels[0] as f32 / pixels_per_point,
             size_in_pixels[1] as f32 / pixels_per_point,
         );
-        let raw_input = egui::RawInput {
+        let mut raw_input = egui::RawInput {
             viewport_id: self.context.viewport_id(),
             viewports: std::iter::once((
                 self.context.viewport_id(),
@@ -120,9 +120,10 @@ impl SurfaceEgui {
             system_theme: None,
         };
 
+        crate::ui::focus::step_past_hidden(&self.context, &mut raw_input.events);
         let full_output = self.context.run(raw_input, |ctx| {
             build_ui(ctx);
-            crate::ui::theme::paint_focus_ring(ctx);
+            crate::ui::focus::end_pass(ctx);
         });
         // `Duration::MAX` means "not unless something happens"; the add
         // overflows then, and there is nothing to schedule.

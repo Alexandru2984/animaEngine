@@ -244,11 +244,12 @@ impl EguiRenderer {
         }
         #[cfg(not(unix))]
         self.context.disable_accesskit();
-        let raw_input = self.state.take_egui_input(window);
+        let mut raw_input = self.state.take_egui_input(window);
+        crate::ui::focus::step_past_hidden(&self.context, &mut raw_input.events);
         #[cfg_attr(not(unix), allow(unused_mut))]
         let mut full_output = self.context.run(raw_input, |ctx| {
             build_ui(ctx);
-            crate::ui::theme::paint_focus_ring(ctx);
+            crate::ui::focus::end_pass(ctx);
         });
         // `Duration::MAX` means "not unless something happens"; the add
         // overflows then, and there is nothing to schedule.

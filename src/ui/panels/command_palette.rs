@@ -203,37 +203,39 @@ pub fn command_palette(
 
                 let font = egui::TextStyle::Body.resolve(ui.style());
                 let (strong, weak) = (ui.visuals().text_color(), crate::ui::theme::secondary(ui));
-                egui::ScrollArea::vertical()
-                    .max_height(LIST_HEIGHT)
-                    .show(ui, |ui| {
-                        for (i, row) in rows.iter().enumerate() {
-                            let mut text = egui::text::LayoutJob::default();
-                            let format = |color| egui::TextFormat {
-                                font_id: font.clone(),
-                                color,
-                                ..Default::default()
-                            };
-                            text.append(
-                                &format!("{}  {}", row.icon, row.label),
-                                0.0,
-                                format(strong),
-                            );
-                            if let Some(hint) = &row.hint {
-                                text.append(&format!("    {hint}"), 0.0, format(weak));
+                let scrolled =
+                    egui::ScrollArea::vertical()
+                        .max_height(LIST_HEIGHT)
+                        .show(ui, |ui| {
+                            for (i, row) in rows.iter().enumerate() {
+                                let mut text = egui::text::LayoutJob::default();
+                                let format = |color| egui::TextFormat {
+                                    font_id: font.clone(),
+                                    color,
+                                    ..Default::default()
+                                };
+                                text.append(
+                                    &format!("{}  {}", row.icon, row.label),
+                                    0.0,
+                                    format(strong),
+                                );
+                                if let Some(hint) = &row.hint {
+                                    text.append(&format!("    {hint}"), 0.0, format(weak));
+                                }
+                                let mut resp = ui.selectable_label(i == selected, text);
+                                if i == selected && moved {
+                                    resp.scroll_to_me(Some(egui::Align::Center));
+                                }
+                                if let Some(hover) = &row.hover {
+                                    resp = resp.on_hover_text(hover);
+                                }
+                                if resp.clicked() {
+                                    outcome = Some(row.outcome.clone());
+                                    want_close = true;
+                                }
                             }
-                            let mut resp = ui.selectable_label(i == selected, text);
-                            if i == selected && moved {
-                                resp.scroll_to_me(Some(egui::Align::Center));
-                            }
-                            if let Some(hover) = &row.hover {
-                                resp = resp.on_hover_text(hover);
-                            }
-                            if resp.clicked() {
-                                outcome = Some(row.outcome.clone());
-                                want_close = true;
-                            }
-                        }
-                    });
+                        });
+                crate::ui::focus::note_scroll_area(ui.ctx(), scrolled.id);
 
                 ui.add_space(SPACE_XS);
                 ui.label(
