@@ -369,9 +369,10 @@ pub fn read(file: &Path, into: &Path) -> Result<Restored> {
 }
 
 /// Put `restored` in place: each scene on the shelf under a free name,
-/// with its picture, and the settings over this machine's — kept first as
+/// with its picture, unless the shelf has it already (`shelve`), and the
+/// settings over this machine's — kept first as
 /// `config.toml.before-restore`. The running app picks the settings up as
-/// it does an edit of the file. Returns how many scenes came.
+/// it does an edit of the file. Returns how many scenes were added.
 pub fn put_in_place(restored: Restored) -> Result<usize> {
     let pictures = restored.dir.clone();
     let mut count = 0;
@@ -384,12 +385,22 @@ pub fn put_in_place(restored: Restored) -> Result<usize> {
     done.map(|()| count)
 }
 
-/// [`put_in_place`]'s work: `count` says how many scenes are shelved.
-fn put_each(restored: Restored, count: &mut usize) -> Result<()> {
-    let dir = crate::scenes::dir();
-    for (mut scene, thumb) in restored.scenes {
-        scene.name = crate::scenes::free_name(&crate::scenes::list_in(&dir), &scene.name);
-        let path = crate::scenes::write_in(&dir, &scene)?;
+/// Each of `scenes` on the shelf in `dir`, under a free name, with its
+/// picture: `count` says how many are. A scene the shelf already holds
+/// is left out. Restoring the same backup twice used to shelve every
+/// scene again as "Name (2)" (`already_shelved`).
+fn shelve(
+    dir: &Path,
+    scenes: Vec<(SavedScene, Option<image::RgbaImage>)>,
+    count: &mut usize,
+) -> Result<()> {
+    for (mut scene, thumb) in scenes {
+        let shelf = crate::scenes::list_in(dir);
+        if already_shelved(&shelf, &scene) {
+            continue;
+        }
+        scene.name = crate::scenes::free_name(&shelf, &scene.name);
+        let path = crate::scenes::write_in(dir, &scene)?;
         // On the shelf, pointing into the pictures' folder, from here.
         *count += 1;
         if let Some(image) = thumb {
@@ -397,6 +408,105 @@ fn put_each(restored: Restored, count: &mut usize) -> Result<()> {
             crate::util::atomic_write_bytes(&crate::scene_thumb::path_for(&path), &png)?;
         }
     }
+    Ok(())
+}
+
+/// Whether `scene`, just restored, is on `shelf` already: a scene named
+/// as it is, or as [`crate::scenes::free_name`] would rename it ("Name
+/// (2)"), with the same characters and groups. Their pictures count as
+/// the same when their files hold the same bytes. Each restore unpacks
+/// into a folder of its own, so the paths always differ.
+fn already_shelved(shelf: &[crate::scenes::SceneEntry], scene: &SavedScene) -> bool {
+    let renamed = |name: &str| {
+        name.strip_prefix(scene.name.as_str())
+            .and_then(|rest| rest.strip_prefix(" ("))
+            .and_then(|rest| rest.strip_suffix(')'))
+            .is_some_and(|n| n.parse::<u32>().is_ok())
+    };
+    shelf
+        .iter()
+        .filter(|e| e.name == scene.name || renamed(&e.name))
+        .filter_map(|e| crate::scenes::load(&e.path).ok())
+        .any(|shelved| same_scene(scene, &shelved))
+}
+
+/// `a` and `b` alike but for where their pictures are, the pictures
+/// themselves the same ([`same_contents`]).
+fn same_scene(a: &SavedScene, b: &SavedScene) -> bool {
+    fn pictures(c: &mut CharacterConfig) -> Vec<String> {
+        let mut paths = vec![std::mem::take(&mut c.asset_path)];
+        paths.extend(
+            c.animations
+                .values_mut()
+                .map(|s| std::mem::take(&mut s.asset_path)),
+        );
+        paths
+    }
+    a.groups == b.groups
+        && a.characters.len() == b.characters.len()
+        && a.characters.iter().zip(&b.characters).all(|(a, b)| {
+            let (mut a, mut b) = (a.clone(), b.clone());
+            let (pa, pb) = (pictures(&mut a), pictures(&mut b));
+            a == b
+                && pa.len() == pb.len()
+                && pa
+                    .iter()
+                    .zip(&pb)
+                    .all(|(x, y)| x == y || same_contents(Path::new(x), Path::new(y), 0))
+        })
+}
+
+/// Whether `a` and `b` hold the same: two files with the same bytes, or
+/// two folders with the same names in them, each the same (a picture
+/// sequence's frames). Links are not followed.
+fn same_contents(a: &Path, b: &Path, depth: u32) -> bool {
+    let (Ok(ma), Ok(mb)) = (std::fs::symlink_metadata(a), std::fs::symlink_metadata(b)) else {
+        return false;
+    };
+    if ma.is_file() && mb.is_file() {
+        return ma.len() == mb.len() && same_bytes(a, b).unwrap_or(false);
+    }
+    if !(ma.is_dir() && mb.is_dir()) || depth > 3 {
+        return false;
+    }
+    let names = |dir: &Path| -> Option<Vec<std::ffi::OsString>> {
+        let mut names: Vec<_> = std::fs::read_dir(dir)
+            .ok()?
+            .map(|e| e.map(|e| e.file_name()))
+            .collect::<std::io::Result<_>>()
+            .ok()?;
+        names.sort();
+        Some(names)
+    };
+    match (names(a), names(b)) {
+        (Some(na), Some(nb)) if na == nb => na
+            .iter()
+            .all(|n| same_contents(&a.join(n), &b.join(n), depth + 1)),
+        _ => false,
+    }
+}
+
+/// Whether files `a` and `b` hold the same bytes, read a piece at a time:
+/// a video may be hundreds of megabytes.
+fn same_bytes(a: &Path, b: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let (mut a, mut b) = (std::fs::File::open(a)?, std::fs::File::open(b)?);
+    let (mut x, mut y) = (vec![0_u8; 64 * 1024], vec![0_u8; 64 * 1024]);
+    loop {
+        let n = a.read(&mut x)?;
+        if n == 0 {
+            return Ok(b.read(&mut y[..1])? == 0);
+        }
+        b.read_exact(&mut y[..n])?;
+        if x[..n] != y[..n] {
+            return Ok(false);
+        }
+    }
+}
+
+/// [`put_in_place`]'s work: `count` says how many scenes are shelved.
+fn put_each(restored: Restored, count: &mut usize) -> Result<()> {
+    shelve(&crate::scenes::dir(), restored.scenes, count)?;
     let config_path = AppConfig::config_path();
     if config_path.exists() {
         // The user's alone, and never through a link (`util::copy_private`).
@@ -447,6 +557,78 @@ mod tests {
         write(&file, b"manifest", &[], &[]).unwrap();
         let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
         assert_eq!(mode, 0o600, "{mode:o}");
+    }
+
+    /// The same backup restored twice shelves its scenes once: the second
+    /// time each is already there, its pictures in another folder but the
+    /// same bytes. A scene that changed comes as "Work (2)", and is found
+    /// under that name the next time.
+    #[test]
+    fn restoring_the_same_backup_twice_shelves_its_scenes_once() {
+        let dir = tmp("twice");
+        let config = AppConfig::default();
+        let scene = SavedScene {
+            name: "Work".into(),
+            characters: config.characters[..2].to_vec(),
+            groups: Vec::new(),
+        };
+        let file = dir.join("all.animabackup");
+        back_up(&config, std::slice::from_ref(&(scene.clone(), None)), &file).unwrap();
+        let shelf = dir.join("scenes");
+        let restore = |into: &str| {
+            let back = read(&file, &dir.join(into)).unwrap();
+            let mut count = 0;
+            shelve(&shelf, back.scenes, &mut count).unwrap();
+            count
+        };
+        assert_eq!(restore("in"), 1);
+        assert_eq!(restore("in-2"), 0, "the same scene again");
+        let names = || -> Vec<String> {
+            crate::scenes::list_in(&shelf)
+                .into_iter()
+                .map(|e| e.name)
+                .collect()
+        };
+        assert_eq!(names(), ["Work"]);
+
+        let mut changed = scene;
+        changed.characters[0].name = "Somebody else".into();
+        back_up(&config, &[(changed, None)], &file).unwrap();
+        assert_eq!(restore("in-3"), 1, "a scene that changed");
+        assert_eq!(restore("in-4"), 0, "found as Work (2)");
+        let mut names = names();
+        names.sort();
+        assert_eq!(names, ["Work", "Work (2)"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Pictures are the same when their bytes are, files or folders of
+    /// them, wherever they were unpacked.
+    #[test]
+    fn same_contents_compares_bytes_not_paths() {
+        let dir = tmp("same_contents");
+        let put = |path: &str, bytes: &[u8]| {
+            let path = dir.join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(&path, bytes).unwrap();
+            path
+        };
+        let a = put("a/ghost.png", b"frame");
+        let b = put("b/ghost.png", b"frame");
+        let c = put("c/ghost.png", b"frams");
+        let d = put("d/ghost.png", b"frame and more");
+        assert!(same_contents(&a, &b, 0));
+        assert!(!same_contents(&a, &c, 0), "other bytes");
+        assert!(!same_contents(&a, &d, 0), "another length");
+        assert!(same_contents(&dir.join("a"), &dir.join("b"), 0), "folders");
+        assert!(!same_contents(&dir.join("a"), &dir.join("c"), 0));
+        put("b/extra.png", b"frame");
+        assert!(
+            !same_contents(&dir.join("a"), &dir.join("b"), 0),
+            "a frame more"
+        );
+        assert!(!same_contents(&a, &dir.join("gone.png"), 0));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

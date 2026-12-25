@@ -39,6 +39,10 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   top of the panel. So Moods, Start at login, Back up…, Restore…,
   Licences… and the diagnostic report could only be reached with
   Shift+Tab.
+- **Restoring the same backup twice no longer doubles your scenes.**
+  Each scene came again as "Name (2)". A scene already saved, with the
+  same characters and the same pictures, is now left out. One that
+  changed still comes, under a new name.
 
 ## [1.6.0] — 2026-11-30
 
