@@ -73,8 +73,11 @@ jobs:
         env:
           ACTIONLINT_VERSION: 1.7.12
           ACTIONLINT_SCRIPT_SHA256: 72fa3e45ac20f3c3a512d6747b4fcf719e21f890e8c43e78d48a41fdfb900c4e
+        # Retried: a 503 from raw.githubusercontent.com once failed this
+        # job with nothing wrong in the workflows.
         run: |
-          curl -fsSL "https://raw.githubusercontent.com/rhysd/actionlint/v${ACTIONLINT_VERSION}/scripts/download-actionlint.bash" \
+          curl -fsSL --retry 5 --retry-delay 10 --retry-connrefused \
+            "https://raw.githubusercontent.com/rhysd/actionlint/v${ACTIONLINT_VERSION}/scripts/download-actionlint.bash" \
             -o /tmp/download-actionlint.bash
           echo "${ACTIONLINT_SCRIPT_SHA256}  /tmp/download-actionlint.bash" | sha256sum -c -
           bash /tmp/download-actionlint.bash "${ACTIONLINT_VERSION}" /tmp
