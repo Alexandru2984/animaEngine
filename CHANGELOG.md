@@ -34,6 +34,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Appearance and Keybindings tabs, Tab stopped twice each round on
   parts of the scroll area that show nothing, and a screen reader said
   nothing there.
+- **Tab goes on past Bedtime when Bedtime is off.** It stopped on
+  nothing at the switched-off hours, and the next Tab went back to the
+  top of the panel. So Moods, Start at login, Back up…, Restore…,
+  Licences… and the diagnostic report could only be reached with
+  Shift+Tab.
 
 ## [1.6.0] — 2026-11-30
 

@@ -69,6 +69,20 @@ draws focus, and a screen reader hears of neither.
 [src/ui/focus.rs](../src/ui/focus.rs) notes those parts and, when the
 focus lands on one, sends one more Tab the same way.
 
+A number field that is switched off is passed over too. egui's own
+field asks for the focus even then, and gives it straight back: Tab
+from Bedtime, with its hours off, stopped on nothing, and the next Tab
+went back to the top, so what came after could not be reached going
+forward. Such a field is drawn as a box that looks the same and says
+the same to a screen reader, but cannot take the focus
+(`accessible::number_field`).
+
+This was checked on the running app, tab by tab, on both backends.
+The check Tabs from nothing focused until the focus comes back, reads
+each stop from the screen reader's focus event, and looks for the ring
+in a screenshot at that place. Then it checks that Shift+Tab walks
+back the same way.
+
 ### 3. Reduced-motion default for HC
 
 High-contrast themes also imply *no animation*: `Style::animation_time

@@ -674,18 +674,26 @@ pub(super) fn hhmm_field(ui: &mut egui::Ui, text: &mut String, label: &str) -> b
     let (mut hour, mut min) = (minute / 60, minute % 60);
     let caption = ui.label(label);
     let two_digits = |n: f64, _: std::ops::RangeInclusive<usize>| format!("{:02}", n as u32);
-    let h = ui
-        .add(
-            crate::ui::accessible::whole(egui::DragValue::new(&mut hour))
-                .range(0..=23)
-                .custom_formatter(two_digits),
-        )
-        .labelled_by(caption.id);
+    // Switched off (Bedtime's), Tab goes past them (`number_field`).
+    let (hour_value, hour_shown) = (f64::from(hour), format!("{hour:02}"));
+    let (min_value, min_shown) = (f64::from(min), format!("{min:02}"));
+    let h = crate::ui::accessible::number_field(
+        ui,
+        crate::ui::accessible::whole(egui::DragValue::new(&mut hour))
+            .range(0..=23)
+            .custom_formatter(two_digits),
+        hour_value,
+        &hour_shown,
+    )
+    .labelled_by(caption.id);
     ui.label(":");
-    let m = ui.add(
+    let m = crate::ui::accessible::number_field(
+        ui,
         crate::ui::accessible::whole(egui::DragValue::new(&mut min))
             .range(0..=59)
             .custom_formatter(two_digits),
+        min_value,
+        &min_shown,
     );
     crate::ui::accessible::name_number_field(
         &m,
