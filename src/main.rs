@@ -129,6 +129,15 @@ fn main() {
         // second overlay is a smaller failure than none.
         None => None,
     };
+    // The log's file, now that this is the instance that runs: a second
+    // start, which has just handed over, must not move its log aside.
+    #[cfg(windows)]
+    if let Some(path) = anima_engine::log_file::attach() {
+        tracing::info!(
+            "Log file: {}",
+            anima_engine::drop_validate::redact_path(&path)
+        );
+    }
     #[cfg(not(any(unix, windows)))]
     let instance: InstanceHandle = None;
 
@@ -362,6 +371,7 @@ fn run_winit_path(config: AppConfig, scene: Scene, instance: InstanceHandle) {
             Ok(el) => (el, true),
             Err(e) => {
                 tracing::error!("Failed to create event loop: {e}");
+                anima_engine::fatal::tell(anima_engine::fatal::Fatal::StartDesktop, &e.to_string());
                 std::process::exit(1);
             }
         };
@@ -542,6 +552,10 @@ fn run_winit_path(config: AppConfig, scene: Scene, instance: InstanceHandle) {
 
     if let Err(e) = event_loop.run_app(&mut app) {
         tracing::error!("Event loop error: {e}");
+        anima_engine::fatal::tell(
+            anima_engine::fatal::Fatal::Stopped { report: None },
+            &e.to_string(),
+        );
         std::process::exit(1);
     }
 }
@@ -580,13 +594,16 @@ fn init_tracing() {
 
     let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
 
-    tracing_subscriber::registry()
-        .with(env_filter)
-        .with(
-            fmt::layer()
-                .with_target(false)
-                .with_timer(fmt::time::uptime()),
-        )
+    let registry = tracing_subscriber::registry().with(env_filter).with(
+        fmt::layer()
+            .with_target(false)
+            .with_timer(fmt::time::uptime()),
+    );
+    // On Windows also to a file: a release build has no console, so the
+    // terminal's copy goes nowhere (`log_file`).
+    #[cfg(windows)]
+    let registry = registry.with(anima_engine::log_file::layer());
+    registry
         // What Appearance -> About's diagnostic report says it saw.
         .with(anima_engine::diagnostics::Layer)
         .init();

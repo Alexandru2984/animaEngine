@@ -91,6 +91,7 @@ impl App {
         // than dropping them on the floor.
         if surface.out_of_memory {
             self.save_and_exit(event_loop);
+            crate::fatal::tell(crate::fatal::Fatal::StoppedGraphics, "GPU out of memory");
             return;
         }
 
@@ -874,6 +875,10 @@ impl App {
         let Some(window) = self.window.clone() else {
             tracing::error!("no window to rebuild the renderer against; exiting");
             self.save_and_exit(event_loop);
+            crate::fatal::tell(
+                crate::fatal::Fatal::StoppedGraphics,
+                "the drawing surface was lost, and there is no window to rebuild it on",
+            );
             return;
         };
         // The old GPU state goes first, children before the device: a
@@ -918,6 +923,7 @@ impl App {
             Err(e) => {
                 tracing::error!("renderer rebuild failed ({e}); exiting cleanly for a restart");
                 self.save_and_exit(event_loop);
+                crate::fatal::tell(crate::fatal::Fatal::StoppedGraphics, &e.to_string());
             }
         }
     }

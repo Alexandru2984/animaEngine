@@ -8,8 +8,8 @@
     the app with its log captured, measures it at rest, asks about what
     only a person can see, checks Start at login and the diagnostic
     report, then uninstalls and checks nothing is left. Everything it
-    finds goes to a folder on the Desktop: report.txt, the app's log and
-    the diagnostic report.
+    finds goes to a folder on the Desktop: report.txt, the app's log, its
+    crash reports if there are any, and the diagnostic report.
 
     Needs no administrator rights. Windows PowerShell 5.1 (built in) or
     PowerShell 7.
@@ -83,6 +83,24 @@ function Get-AppProcess {
     Get-Process -Name 'anima-engine' -ErrorAction SilentlyContinue
 }
 
+# Copies a file the app may still hold open for writing, which
+# Copy-Item can be refused ("used by another process"). False if the
+# file is not there or cannot be read.
+function Copy-Shared([string]$From, [string]$To) {
+    if (-not (Test-Path -LiteralPath $From)) { return $false }
+    try {
+        $src = [System.IO.File]::Open($From, [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::Read, [System.IO.FileShare]'ReadWrite, Delete')
+        try {
+            $dst = [System.IO.File]::Create($To)
+            try { $src.CopyTo($dst) } finally { $dst.Dispose() }
+        } finally { $src.Dispose() }
+        return $true
+    } catch {
+        return $false
+    }
+}
+
 Note "animaEngine test on Windows -- $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 Note ''
 
@@ -140,10 +158,16 @@ Note ''
 
 # -- Run ----------------------------------------------------------------
 Note '== Run'
+# The app logs to standard output, which a release build (no console)
+# writes nowhere; versions after 1.7.1 also keep it in a file of their
+# own, copied here. Standard output is caught too, for older versions.
+$appLog = Join-Path $env:LOCALAPPDATA "$App\cache\logs\anima-engine.log"
+$crashDir = Join-Path $env:LOCALAPPDATA "$App\cache\crashes"
 $log = Join-Path $OutDir 'app-log.txt'
+$stdout = Join-Path $OutDir 'app-stdout.txt'
 $env:RUST_LOG = 'anima_engine=info,warn'
 $proc = Start-Process -FilePath $exePath -WorkingDirectory $env:USERPROFILE `
-    -RedirectStandardError $log -PassThru
+    -RedirectStandardOutput $stdout -RedirectStandardError (Join-Path $OutDir 'app-stderr.txt') -PassThru
 Start-Sleep -Seconds 15
 $alive = -not $proc.HasExited
 Check 'it starts and keeps running' $alive
@@ -156,6 +180,9 @@ if ($alive) {
     Note ("At rest over {0} s: CPU {1:N1}% of the machine, memory {2:N0} MB" -f `
             $RestSeconds, $cpuShare, ($p.WorkingSet64 / 1MB))
 }
+if (-not (Copy-Shared $appLog $log)) {
+    $log = $stdout
+}
 if (Test-Path $log) {
     $text = Get-Content -Path $log -Raw -ErrorAction SilentlyContinue
     if ($text) {
@@ -164,7 +191,10 @@ if (Test-Path $log) {
             if ($line) { Note ("log: " + ($line -replace '\x1b\[[0-9;]*m', '').Trim()) }
         }
         $bad = @($text -split "`n" | Where-Object { $_ -match 'ERROR|panicked' })
-        Check 'no errors in the log' ($bad.Count -eq 0) $(if ($bad.Count) { "$($bad.Count) lines, see app-log.txt" } else { '' })
+        Check 'no errors in the log' ($bad.Count -eq 0) $(if ($bad.Count) { "$($bad.Count) lines, see $(Split-Path -Leaf $log)" } else { '' })
+        foreach ($line in ($bad | Select-Object -First 3)) {
+            Note ("log: " + ($line -replace '\x1b\[[0-9;]*m', '').Trim())
+        }
     }
 }
 Note ''
@@ -208,6 +238,12 @@ if ($diag -and $diag -match 'animaEngine') {
 Wait-Key 'Quit animaEngine from its notification-area menu.'
 Start-Sleep -Seconds 3
 Check 'Quit closes it' ($null -eq (Get-AppProcess))
+# The whole run's log, and any crash report, before the uninstaller runs.
+Copy-Shared $appLog (Join-Path $OutDir 'app-log.txt') | Out-Null
+if (Test-Path $crashDir) {
+    Copy-Item -Path $crashDir -Destination (Join-Path $OutDir 'crashes') -Recurse -Force -ErrorAction SilentlyContinue
+    Note 'Crash reports copied to crashes\.'
+}
 Note ''
 
 # -- Uninstall ------------------------------------------------------------

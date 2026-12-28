@@ -94,6 +94,11 @@ pub fn init(requested: Option<&str>) {
     }));
 }
 
+/// Whether [`init`] has run: before it, [`t`] gives only markers.
+pub fn ready() -> bool {
+    STATE.get().is_some()
+}
+
 /// Lookup a key with no arguments. Returns the key itself, wrapped in
 /// `?` markers, if even the fallback bundle doesn't carry it — so a
 /// typo shows up loud in the UI rather than silently rendering an

@@ -561,6 +561,12 @@ shimeji-imported-toast = { $n ->
 shimeji-import-failed-toast = Importazione non riuscita: { $reason }
 shimeji-no-library-toast = Nessuna cartella libreria — crea prima { $path }.
 crash-report-found-toast = La sessione precedente si è chiusa in modo imprevisto. Un rapporto è stato salvato in { $path } — allegalo a un issue su GitHub.
+fatal-start-graphics = animaEngine non è riuscito ad avviarsi: il disegno su questo computer non è riuscito. Serve DirectX 12, Vulkan o OpenGL dal driver grafico; aggiornare il driver può aiutare.
+fatal-start-desktop = animaEngine non è riuscito ad avviarsi: non ha potuto aprire la sua finestra.
+fatal-stopped-graphics = animaEngine si è fermato: il disegno su questo computer non è riuscito e non è ripartito. Aggiornare il driver grafico può aiutare.
+fatal-stopped = animaEngine si è fermato per un errore.
+fatal-crash-report = Un rapporto è stato salvato in { $path } — allegalo a un issue su GitHub.
+fatal-log = I dettagli sono nel log: { $path }
 
 # ── Group composition hint (C.9) ──────────────────────────────────────
 inspector-group-hint = Composto dal gruppo { $group }: { $transform }

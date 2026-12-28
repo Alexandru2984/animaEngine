@@ -561,6 +561,12 @@ shimeji-imported-toast = { $n ->
 shimeji-import-failed-toast = Falha na importação: { $reason }
 shimeji-no-library-toast = Sem pasta de biblioteca — crie primeiro { $path }.
 crash-report-found-toast = A sessão anterior travou. Um relatório foi salvo em { $path } — anexe-o a um issue no GitHub.
+fatal-start-graphics = O animaEngine não conseguiu iniciar: o desenho falhou neste computador. Ele precisa de DirectX 12, Vulkan ou OpenGL do driver de vídeo; atualizar o driver pode ajudar.
+fatal-start-desktop = O animaEngine não conseguiu iniciar: não conseguiu abrir sua janela.
+fatal-stopped-graphics = O animaEngine parou: o desenho falhou neste computador e não pôde recomeçar. Atualizar o driver de vídeo pode ajudar.
+fatal-stopped = O animaEngine parou por causa de um erro.
+fatal-crash-report = Um relatório foi salvo em { $path } — anexe-o a um issue no GitHub.
+fatal-log = Os detalhes estão no log: { $path }
 
 # ── Group composition hint (C.9) ──────────────────────────────────────
 inspector-group-hint = Composto pelo grupo { $group }: { $transform }

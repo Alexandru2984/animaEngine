@@ -104,17 +104,31 @@ pub fn install_panic_hook() {
             return;
         }
         tracing::error!("Panic — writing crash report + recovery snapshot. {info}");
-        match write_crash_report(info) {
+        let report = match write_crash_report(info) {
             Ok(path) => {
                 tracing::error!(
                     "Crash report at {}",
                     crate::drop_validate::redact_path(&path)
-                )
+                );
+                Some(path)
             }
-            Err(e) => tracing::error!("Crash report write failed: {e}"),
-        }
+            Err(e) => {
+                tracing::error!("Crash report write failed: {e}");
+                None
+            }
+        };
         if let Err(e) = save_snapshot_to_disk() {
             tracing::error!("Crash snapshot save failed: {e}");
+        }
+        // A panic on the main thread ends the app; on another it ends
+        // only that thread (the tray's, a loader's), and the app goes on.
+        if std::thread::current().name() == Some("main") {
+            crate::fatal::tell(
+                crate::fatal::Fatal::Stopped {
+                    report: report.as_deref(),
+                },
+                &info.to_string(),
+            );
         }
         previous(info);
     }));

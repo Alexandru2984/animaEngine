@@ -6,6 +6,21 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Windows says why it stopped.** The Windows version has no console,
+  so until now it closed without a word when it could not start. It now
+  shows a message box when drawing fails to start (with a hint about the
+  graphics driver), when its window cannot be opened, when drawing is
+  lost for good, or when it stops on an error; the box names the crash
+  report, if one was saved, and the log. The log is kept in
+  `%LOCALAPPDATA%\animaEngine\cache\logs\anima-engine.log`, at most
+  8 MiB a run, with the run before kept as `anima-engine.previous.log`.
+  A second start, which only hands over to the running copy, leaves the
+  log alone. The Windows test kit now copies that log and any crash
+  report into its folder; it used to save an empty log, as it caught the
+  wrong stream.
+
 ### Changed
 
 - Building from source needs Rust 1.89 or newer (was 1.88): zbus 6.9

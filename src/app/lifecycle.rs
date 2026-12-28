@@ -215,6 +215,7 @@ impl App {
                     Err(e) => {
                         tracing::error!("Failed to initialize wgpu renderer: {}", e);
                         self.save_and_exit(event_loop);
+                        crate::fatal::tell(crate::fatal::Fatal::StartGraphics, &e.to_string());
                         return;
                     }
                 }
@@ -233,6 +234,7 @@ impl App {
             Err(e) => {
                 tracing::error!("Failed to create window: {}", e);
                 self.save_and_exit(event_loop);
+                crate::fatal::tell(crate::fatal::Fatal::StartDesktop, &e.to_string());
             }
         }
     }

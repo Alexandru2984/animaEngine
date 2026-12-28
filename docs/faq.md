@@ -41,6 +41,16 @@ start makes a new one. After a crash, `anima-engine --recover` puts the
 scene saved just before it back in place (your config kept beside it as
 `config.toml.bak`) and exits: start the app again.
 
+**It did not start, or it vanished. Where do I look?** On Linux, start
+`anima-engine` from a terminal: its log is printed there. On Windows the
+app says why in a message box when it cannot start or stops on an error,
+and keeps its log in `%LOCALAPPDATA%\animaEngine\cache\logs\` —
+`anima-engine.log` for the last run, `anima-engine.previous.log` for the
+one before. Crash reports are in `%LOCALAPPDATA%\animaEngine\cache\crashes\`
+on Windows and `~/.cache/animaengine/crashes/` on Linux. A Windows start
+that fails before the app's own code runs (as 1.7.0's did) shows no box:
+Windows records it in Event Viewer, under Windows Logs → Application.
+
 **Does it send anything anywhere?** No. It makes no network connection
 at all. The diagnostic report is copied to your clipboard and goes
 wherever you paste it, nowhere else.

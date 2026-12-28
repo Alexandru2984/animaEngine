@@ -26,10 +26,16 @@ administrator.
    Cu `-KeepInstalled` o lasă instalată.
 5. Pe Desktop apare un dosar `anima-test-<dată>`, cu:
    - `report.txt`;
-   - jurnalul aplicației;
+   - jurnalul aplicației (`app-log.txt`, copiat din
+     `%LOCALAPPDATA%\animaEngine\cache\logs\` la versiunile de după
+     1.7.1; la versiunile mai vechi, `app-stdout.txt`);
+   - rapoartele de crash, dacă sunt (`crashes\`);
    - raportul de diagnostic.
 
    Mi-l trimiți.
+
+   Dacă aplicația nu pornește, versiunile de după 1.7.1 spun de ce într-o
+   fereastră de eroare; o închizi cu OK și răspunzi `n` la întrebări.
 
 ## Ce verifică
 

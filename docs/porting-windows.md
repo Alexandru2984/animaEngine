@@ -55,6 +55,20 @@ bindings and a new dependency tree to audit.
    needs a Windows runner or machine. `build.rs` already compiles the
    resources with `rc.exe` there.
 
+A release build has no console (`windows_subsystem`), so it used to end
+without a word when it could not start. Now it says why in a message box
+(`src/fatal.rs`) — no renderer, no window, a panic on the main thread,
+drawing lost for good — and writes its log to
+`%LOCALAPPDATA%\animaEngine\cache\logs\anima-engine.log`, at most
+8 MiB a run, with the run before kept as `anima-engine.previous.log`
+(`src/log_file.rs`). The file is opened only once the single-instance
+check has passed, so a second start, which hands over and exits, leaves
+the running copy's log alone. A fault in Rust's own start-up, before
+`main` (1.7.0's), still shows nothing: no code of the app's has run.
+Checked under Wine (2026-12-28), not yet on Windows: with DX12 and
+Vulkan taken away and OpenGL capped at 2.1, the box names the renderer
+failure and the log's path, and the log is plain text.
+
 ## Releasing
 
 `scripts/build-windows.sh` builds, from Linux, what a release ships for

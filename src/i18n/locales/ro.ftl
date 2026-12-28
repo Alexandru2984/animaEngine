@@ -579,6 +579,12 @@ shimeji-imported-toast = { $n ->
 shimeji-import-failed-toast = Import eșuat: { $reason }
 shimeji-no-library-toast = Nu există rădăcină de bibliotecă — creează întâi { $path }.
 crash-report-found-toast = Sesiunea anterioară s-a închis neașteptat. Raportul a fost salvat la { $path } — atașează-l unui issue pe GitHub.
+fatal-start-graphics = animaEngine nu a putut porni: desenarea pe acest calculator a eșuat. Are nevoie de DirectX 12, Vulkan sau OpenGL de la driverul plăcii video; actualizarea driverului poate ajuta.
+fatal-start-desktop = animaEngine nu a putut porni: nu și-a putut deschide fereastra.
+fatal-stopped-graphics = animaEngine s-a oprit: desenarea pe acest calculator a eșuat și nu a mai putut reporni. Actualizarea driverului plăcii video poate ajuta.
+fatal-stopped = animaEngine s-a oprit din cauza unei erori.
+fatal-crash-report = Raportul a fost salvat la { $path } — atașează-l unui issue pe GitHub.
+fatal-log = Detaliile sunt în log: { $path }
 
 # ── Group composition hint (C.9) ──────────────────────────────────────
 inspector-group-hint = Compus de grupul { $group }: { $transform }
