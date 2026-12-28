@@ -1,0 +1,9 @@
+# actionlint's configuration.
+self-hosted-runner:
+  # Not self-hosted: `ubuntu-26.04` is a GitHub-hosted runner, which the
+  # Windows build and the Wine tests need (its mingw-w64 ld is 2.45; see
+  # the release.yml header). actionlint 1.7.12, the newest at the time,
+  # does not list it yet, and this key is how its docs say to declare a
+  # label it does not know. Drop this file once actionlint knows it.
+  labels:
+    - ubuntu-26.04
