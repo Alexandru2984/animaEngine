@@ -22,6 +22,18 @@ as in 1.7.0.
   newer toolchain, a check refuses a build with that fault, and the
   Windows tests run the program moved, as Windows runs it.
 
+### Security
+
+- Accepted RUSTSEC-2026-0724, published on 26 December: zbus, the D-Bus
+  library of the Linux version, stops reading from the bus at a message
+  with a header field it does not know, so a program running as the user
+  can cut the app off from D-Bus (tray, portal shortcuts, notifications,
+  the second-launch handshake, the screen-reader bridge) until it
+  restarts. The fix is only in zbus 6.9, which the tray library and
+  egui's screen-reader bridge are not on yet; the rationale is in
+  `.github/workflows/ci.yml`. 1.7.0 is affected the same way; the
+  Windows version has no zbus.
+
 ## [1.7.0] — 2026-12-26
 
 A release about accessibility. A ring now shows what has the keyboard

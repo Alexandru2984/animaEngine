@@ -48,6 +48,7 @@ ignore = [
     "RUSTSEC-2026-0370", # zvariant unmaintained — merged into zbus 6; 5.x via zbus 5 + ksni, 4.x via accesskit (see ci.yml)
     "RUSTSEC-2026-0371", # zbus_names unmaintained — merged into zbus 6; same two copies, same reason
     "RUSTSEC-2026-0372", # zvariant_derive unmaintained — merged into zbus 6; same two copies, same reason
+    "RUSTSEC-2026-0724", # zbus stops reading at an unknown header field — fixed only in 6.9; session bus, same user (see ci.yml)
 ]
 
 [licenses]
