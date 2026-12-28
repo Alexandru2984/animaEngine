@@ -33,7 +33,15 @@ command -v x86_64-w64-mingw32-windres >/dev/null || die "no x86_64-w64-mingw32-w
 # `-dumpversion` says `13-win32` on Debian and Ubuntu: the leading digits.
 MINGW_GCC_MAJOR="$(x86_64-w64-mingw32-gcc -dumpversion)"
 MINGW_GCC_MAJOR="${MINGW_GCC_MAJOR%%[!0-9]*}"
-[[ "$MINGW_GCC_MAJOR" -gt 10 ]] || die "mingw-w64 GCC $MINGW_GCC_MAJOR cannot link it — build on Ubuntu 24.04 or newer (GCC 13)"
+[[ "$MINGW_GCC_MAJOR" -gt 10 ]] || die "mingw-w64 GCC $MINGW_GCC_MAJOR cannot link it — build on Ubuntu 26.04 or newer"
+# GNU ld before 2.44 lists the offsets of Rust's thread-local variables
+# (native on windows-gnu since Rust 1.101) as 32-bit addresses to
+# relocate. Windows, loading the .exe elsewhere than its preferred base
+# (ASLR), shifts them, and the app faults before main — 1.7.0, built on
+# 24.04 (2.42), did not start on any Windows. scripts/pe-relocs.py.
+MINGW_LD_VERSION="$(x86_64-w64-mingw32-ld --version | head -1 | grep -oE '[0-9]+\.[0-9]+' | head -1)"
+[[ "$(printf '%s\n' 2.44 "$MINGW_LD_VERSION" | sort -V | head -1)" == 2.44 ]] \
+    || die "mingw-w64 GNU ld $MINGW_LD_VERSION breaks Rust's thread-locals under ASLR (fixed in 2.44) — build on Ubuntu 26.04 or newer"
 rustup target list --installed | grep -qx "$TARGET" || die "rustup target add $TARGET"
 
 VERSION="$(cargo metadata --no-deps --format-version 1 \
@@ -66,6 +74,9 @@ EXE="target/$TARGET/release/anima_engine.exe"
 if x86_64-w64-mingw32-objdump -p "$EXE" | grep -qiE "DLL Name: (libstdc|libgcc|libwinpthread)"; then
     die "$EXE needs a mingw runtime DLL Windows does not have"
 fi
+# What Windows patches when it moves the .exe (ASLR), which Wine does not:
+# a 32-bit entry there is the linker bug above.
+python3 scripts/pe-relocs.py check "$EXE" || die "$EXE would not start on Windows"
 
 log "Staging $STAGE…"
 rm -rf "$STAGE"

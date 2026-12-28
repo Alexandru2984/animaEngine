@@ -16,11 +16,16 @@ name: Release
 # certify a malicious artifact — it can only produce an artifact the
 # publish job then attests. The publish job runs no third-party code.
 #
-# The Windows build has a job of its own on 24.04: 22.04's mingw-w64
+# The Windows build has a job of its own on 26.04, and the Linux
+# artifacts must stay on 22.04 for its glibc (below). 22.04's mingw-w64
 # (GCC 10) cannot link the .exe — `undefined reference to
-# __mingwthr_key_dtor` from libgcc's gthr-win32 — while 24.04's (GCC 13)
-# can, and the Linux artifacts must stay on 22.04 for its glibc (below).
-# Found building exactly this pipeline in containers before 1.5's tag.
+# __mingwthr_key_dtor` from libgcc's gthr-win32 — found building exactly
+# this pipeline in containers before 1.5's tag. 24.04's links it, but its
+# GNU ld (2.42) marks the offsets of Rust's thread-locals (native on
+# windows-gnu since Rust 1.101) as addresses to relocate: Windows moves
+# the .exe (ASLR), shifts them, and the app faults before main. 1.7.0
+# shipped that way and started on no Windows, while Wine, which does not
+# move it, ran it. 2.44 fixed ld; scripts/build-windows.sh checks both.
 #
 # Guards (in build): the tag must be an ancestor of origin/main, match
 # Cargo.toml's version, have a notes file whose relative links name
@@ -153,9 +158,9 @@ jobs:
     name: build for Windows (unprivileged)
     # After `build`: its guards and test gate cover this commit too.
     needs: build
-    # 24.04, not 22.04: see the top of this file. Only the Windows
-    # artifacts come from here; glibc does not matter to them.
-    runs-on: ubuntu-24.04
+    # 26.04, not 22.04 or 24.04: see the top of this file. Only the
+    # Windows artifacts come from here; glibc does not matter to them.
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

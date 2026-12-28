@@ -4,9 +4,11 @@
 `x86_64-pc-windows-gnu` — clippy-clean, docs included — and CI checks
 that on every push (the `cross` job, alongside FreeBSD). The unit tests
 pass on Windows under Wine (495 of 496; the one skipped scopes its data
-directory through `XDG_DATA_HOME`, which Windows ignores). What has not
-happened yet is a run of the overlay itself on a real Windows machine,
-which is the step this page now exists for.
+directory through `XDG_DATA_HOME`, which Windows ignores). The first run
+on a real Windows (11 Pro, build 26200, in a VM, 2026-12-28) found that
+1.7.0 did not start at all — see "Releasing" — so a run of the overlay
+itself on real Windows is still to come, and is the step this page now
+exists for.
 
 ## What already works everywhere
 
@@ -44,7 +46,8 @@ bindings and a new dependency tree to audit.
    or VM. Under Wine the release build installs, starts, draws its
    characters through the layered window, registers its tray icon,
    raises the first copy on a second start, and uninstalls clean — but
-   Wine is not Windows.
+   Wine is not Windows: 1.7.0 ran there and faulted before `main` on
+   Windows, because only Windows moves the `.exe` (ASLR).
 2. **Signing.** The `.exe` and the installer are not signed, so
    SmartScreen warns on every download until enough people have run
    them. The ways to sign are listed under "Releasing" below.
@@ -78,10 +81,21 @@ of the H.264 decoder) is linked in statically, from the win32 thread
 model's, so the `.exe` needs only DLLs every Windows has; the script
 fails if it would need another. `build.rs` gives it the icon (also the
 tray's) and the version details its Properties show. The release
-workflow runs the script in a job of its own on Ubuntu 24.04 — 22.04's
-mingw-w64 (GCC 10) cannot link the `.exe`, and the script says so — then
+workflow runs the script in a job of its own on Ubuntu 26.04, then
 checksums both files with the Linux packages, attests them and attaches
-them to the draft.
+them to the draft. Older Ubuntus cannot make it, and the script says so:
+22.04's mingw-w64 (GCC 10) cannot link the `.exe`, and 24.04's GNU ld
+(2.42) links one that starts on no Windows. Since Rust 1.101,
+`x86_64-pc-windows-gnu` keeps thread-locals in the PE's own TLS block
+and reaches each by a 32-bit offset; ld before 2.44 also lists those
+offsets among the addresses to patch when the image moves. Windows
+loads an ASLR `.exe` away from its preferred base and patches them all,
+so the first thread-local read, in the Rust runtime before `main`,
+faults (`0xc0000005`). Wine loads it where it asks and never patches
+anything, which is how 1.7.0 shipped that way.
+`scripts/pe-relocs.py check` fails on such an entry (a 64-bit image has
+no 32-bit address to patch), and the Wine tests run each `.exe` moved
+first (`scripts/wine-relocated.sh`).
 
 "Start at login" is the `animaEngine` value of
 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` — what Task

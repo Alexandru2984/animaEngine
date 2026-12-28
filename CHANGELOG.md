@@ -6,6 +6,17 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Windows version starts again.** 1.7.0's installer and ZIP
+  installed, but the app closed at once, without a word, on every
+  Windows. The linker on the machine that built it got the program's
+  per-thread data wrong in a way only Windows trips over: Windows moves
+  a program in memory as it starts it, and Wine, where the Windows
+  build had been tested, does not. The Windows files now come from a
+  newer toolchain, a check refuses a build with that fault, and the
+  Windows tests run the program moved, as Windows runs it.
+
 ## [1.7.0] — 2026-12-26
 
 A release about accessibility. A ring now shows what has the keyboard

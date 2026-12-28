@@ -164,8 +164,12 @@ jobs:
     # as on Windows — what the `cross` job's compile check cannot show.
     # The whole lib suite, so a test that assumes Linux shows here too.
     # The overlay itself still needs real Windows (docs/porting-windows.md).
+    # Each test .exe runs moved off its preferred base, as Windows' ASLR
+    # loads it and Wine does not (scripts/wine-relocated.sh): 1.7.0's
+    # thread-locals broke only when moved. On 26.04: 24.04's GNU ld (2.42)
+    # is what broke them.
     name: Windows tests (Wine)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       PKG_CONFIG_ALLOW_CROSS: "1"
       CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
@@ -188,14 +192,15 @@ jobs:
       # The package names its launcher differently from release to
       # release: 24.04's `wine64` (Wine 9) has no `wine64` on PATH, only
       # /usr/lib/wine/wine64; newer ones add `wine64-stable` and an
-      # alternative. Use the one this runner has, that runs.
+      # alternative. Use the one this runner has, that runs; the runner
+      # script starts it as WINE.
       - name: Find Wine
         run: |
           for w in wine64 wine64-stable wine-stable wine \
                    /usr/lib/wine/wine64 /usr/lib/x86_64-linux-gnu/wine/wine64 \
                    /usr/lib/x86_64-linux-gnu/wine/wine; do
             if path=$(command -v "$w") && "$path" --version; then
-              echo "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=$path" >> "$GITHUB_ENV"
+              echo "WINE=$path" >> "$GITHUB_ENV"
               exit 0
             fi
           done
@@ -204,10 +209,11 @@ jobs:
           exit 1
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2
         with:
-          key: windows-wine
+          key: windows-wine-2604
       - run: cargo test --locked --target x86_64-pc-windows-gnu --no-default-features --features audio --lib
         env:
           WINEPREFIX: ${{ runner.temp }}/wine
+          CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER: ${{ github.workspace }}/scripts/wine-relocated.sh
 
   doc:
     name: rustdoc

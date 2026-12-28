@@ -64,7 +64,9 @@ check("build has no checksums step any more (publish does them)",
 
 # ── build-windows ──────────────────────────────────────────────────────
 check("build-windows waits for build", "build" in str(jobs["build-windows"].get("needs")))
-check("build-windows runs on 24.04", jobs["build-windows"]["runs-on"] == "ubuntu-24.04")
+# 22.04's mingw-w64 cannot link the .exe, 24.04's ld breaks its
+# thread-locals under ASLR (release.yml's header, pe-relocs.py).
+check("build-windows runs on 26.04", jobs["build-windows"]["runs-on"] == "ubuntu-26.04")
 ws = os.path.join(root, "win"); os.makedirs(os.path.join(ws, "build"))
 for f in (f"animaEngine-{VER}-windows-x86_64.zip", f"animaEngine-{VER}-windows-x86_64-setup.exe"):
     open(os.path.join(ws, "build", f), "w").write(f)

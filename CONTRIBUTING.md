@@ -120,16 +120,23 @@ sudo apt install --no-install-recommends gcc-mingw-w64-x86-64 wine64
 env -u DISPLAY -u WAYLAND_DISPLAY WINEPREFIX="$(mktemp -d)" WINEDEBUG=-all \
     WINEDLLOVERRIDES="mscoree,mshtml=;winemenubuilder.exe=d" \
     CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc \
-    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER=wine64 \
+    CARGO_TARGET_X86_64_PC_WINDOWS_GNU_RUNNER="$PWD/scripts/wine-relocated.sh" \
     cargo test --locked --target x86_64-pc-windows-gnu \
         --no-default-features --features audio --lib
 ```
 
 `winemenubuilder.exe=d` keeps a new prefix from writing menu entries and
-file associations into your real home. Ubuntu 24.04's `wine64` (Wine 9)
-puts no `wine64` on PATH: use `/usr/lib/wine/wine64` as the runner there. The prefix is about 1 GB; delete
-it afterwards. Running the overlay
-itself still needs real Windows: Wine has no GPU path worth testing on.
+file associations into your real home. The runner moves each test `.exe`
+off its preferred base before Wine starts it, as Windows does (ASLR) and
+Wine does not, so a broken base relocation fails here too
+(`scripts/pe-relocs.py`); `WINE` names the launcher, `wine64` by
+default. Ubuntu 24.04's `wine64` (Wine 9) puts no `wine64` on PATH:
+`WINE=/usr/lib/wine/wine64` there. Linking needs GNU ld 2.44 or newer
+(Ubuntu 26.04's): with Rust 1.101 and later, 24.04's breaks every
+thread-local once Windows moves the `.exe`, and the runner refuses its
+output. The prefix is about 1 GB; delete it afterwards. Running the
+overlay itself still needs real Windows: Wine has no GPU path worth
+testing on.
 
 ### Alpine / musl
 
