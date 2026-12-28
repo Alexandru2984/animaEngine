@@ -6,9 +6,9 @@ that on every push (the `cross` job, alongside FreeBSD). The unit tests
 pass on Windows under Wine (495 of 496; the one skipped scopes its data
 directory through `XDG_DATA_HOME`, which Windows ignores). The first run
 on a real Windows (11 Pro, build 26200, in a VM, 2026-12-28) found that
-1.7.0 did not start at all — see "Releasing" — so a run of the overlay
-itself on real Windows is still to come, and is the step this page now
-exists for.
+1.7.0 did not start at all — see "Releasing" — and that the build with
+the fix (1.7.1) does. The rest of the checklist below on real Windows is
+still to come, and is the step this page now exists for.
 
 ## What already works everywhere
 

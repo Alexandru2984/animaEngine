@@ -53,7 +53,15 @@ Not commitments — what is known to be missing, with where it came from.
 
 ## Released
 
-**1.7.0 (current)** — accessibility (2026-12-26). The settings from the
+**1.7.1 (current)** — the Windows version starts (2026-12-28). 1.7.0's
+Windows files closed at once on every Windows: the toolchain they were
+built with broke the program's per-thread data once Windows moved it in
+memory, which Wine, where they were tested, never does. They are now
+built on Ubuntu 26.04, a check refuses a build with the fault, and the
+Windows tests run the program moved. Notes:
+[docs/release-notes/v1.7.1.md](docs/release-notes/v1.7.1.md).
+
+**1.7.0** — accessibility (2026-12-26). The settings from the
 keyboard alone: a focus ring round whatever has the focus, Tab reaching
 every control (no stops on a scroll area's hidden parts or on
 switched-off fields) and Shift+Tab on native Wayland, each tab walked

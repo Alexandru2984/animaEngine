@@ -6,6 +6,11 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.7.1] — 2026-12-28
+
+A fix for Windows, where 1.7.0 did not start at all. Linux is the same
+as in 1.7.0.
+
 ### Fixed
 
 - **The Windows version starts again.** 1.7.0's installer and ZIP
