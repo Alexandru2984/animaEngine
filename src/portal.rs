@@ -11,7 +11,7 @@
 use futures_lite::StreamExt;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::{OwnedVariant, Variant};
 
 /// Why a portal request produced no results.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -96,7 +96,7 @@ pub async fn register_host_app(conn: &zbus::Connection) -> Registered {
     if std::path::Path::new("/.flatpak-info").exists() {
         return Registered::NotOurs;
     }
-    let options: HashMap<&str, Value<'_>> = HashMap::new();
+    let options: HashMap<&str, Variant<'_>> = HashMap::new();
     match conn
         .call_method(
             Some("org.freedesktop.portal.Desktop"),
@@ -187,11 +187,11 @@ pub fn sanitize_sender(unique_name: &str) -> String {
 }
 
 /// Extract a string entry from a portal response vardict.
-pub fn vardict_str(results: &HashMap<String, OwnedValue>, key: &str) -> Option<String> {
+pub fn vardict_str(results: &HashMap<String, OwnedVariant>, key: &str) -> Option<String> {
     let v = results.get(key)?;
     match &**v {
-        Value::Str(s) => Some(s.to_string()),
-        Value::ObjectPath(p) => Some(p.to_string()),
+        Variant::Str(s) => Some(s.to_string()),
+        Variant::ObjectPath(p) => Some(p.to_string()),
         _ => None,
     }
 }
@@ -207,9 +207,9 @@ pub async fn portal_request<A>(
     method: &str,
     timeout: Option<std::time::Duration>,
     build_args: impl FnOnce(String) -> A,
-) -> Result<HashMap<String, OwnedValue>, PortalError>
+) -> Result<HashMap<String, OwnedVariant>, PortalError>
 where
-    A: serde::Serialize + zbus::zvariant::DynamicType,
+    A: serde::Serialize + zbus::DynamicType,
 {
     let token = next_handle_token();
     let request_path = format!("/org/freedesktop/portal/desktop/request/{sender}/{token}");
@@ -251,7 +251,7 @@ where
     };
     let (code, results) = msg
         .body()
-        .deserialize::<(u32, HashMap<String, OwnedValue>)>()
+        .deserialize::<(u32, HashMap<String, OwnedVariant>)>()
         .map_err(|e| format!("{method} response decode: {e}"))?;
     match code {
         0 => Ok(results),
@@ -314,10 +314,10 @@ mod tests {
 
     #[test]
     fn vardict_reads_strings_and_object_paths() {
-        let mut m: HashMap<String, OwnedValue> = HashMap::new();
+        let mut m: HashMap<String, OwnedVariant> = HashMap::new();
         m.insert(
             "session_handle".into(),
-            Value::from("/org/fdo/session/x").try_into().unwrap(),
+            Variant::from("/org/fdo/session/x").try_into().unwrap(),
         );
         assert_eq!(
             vardict_str(&m, "session_handle").as_deref(),

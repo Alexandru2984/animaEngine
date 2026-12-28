@@ -56,15 +56,15 @@ pub fn watch() {
 /// setting that says nothing about it. Values may come wrapped in variants
 /// (`Read` wraps them twice).
 #[cfg(unix)]
-fn says_less_motion(namespace: &str, key: &str, value: &zbus::zvariant::Value<'_>) -> Option<bool> {
-    use zbus::zvariant::Value;
+fn says_less_motion(namespace: &str, key: &str, value: &zbus::Variant<'_>) -> Option<bool> {
+    use zbus::Variant;
     let mut value = value;
-    while let Value::Value(inner) = value {
+    while let Variant::Variant(inner) = value {
         value = inner;
     }
     match (namespace, key, value) {
-        ("org.freedesktop.appearance", "reduced-motion", Value::U32(n)) => Some(*n == 1),
-        ("org.gnome.desktop.interface", "enable-animations", Value::Bool(on)) => Some(!on),
+        ("org.freedesktop.appearance", "reduced-motion", Variant::U32(n)) => Some(*n == 1),
+        ("org.gnome.desktop.interface", "enable-animations", Variant::Bool(on)) => Some(!on),
         _ => None,
     }
 }
@@ -72,7 +72,7 @@ fn says_less_motion(namespace: &str, key: &str, value: &zbus::zvariant::Value<'_
 #[cfg(unix)]
 fn follow() {
     use futures_lite::StreamExt;
-    let followed = async_io::block_on(async {
+    let followed = zbus::block_on(async {
         let conn = zbus::Connection::session().await?;
         let proxy = zbus::Proxy::new(
             &conn,
@@ -90,7 +90,7 @@ fn follow() {
         ] {
             let reply = proxy.call_method("Read", &(namespace, key)).await;
             let Ok(reply) = reply else { continue };
-            let Ok(value) = reply.body().deserialize::<zbus::zvariant::OwnedValue>() else {
+            let Ok(value) = reply.body().deserialize::<zbus::OwnedVariant>() else {
                 continue;
             };
             if let Some(asks) = says_less_motion(namespace, key, &value) {
@@ -103,10 +103,9 @@ fn follow() {
             }
         }
         while let Some(message) = changes.next().await {
-            let Ok((namespace, key, value)) =
-                message
-                    .body()
-                    .deserialize::<(String, String, zbus::zvariant::OwnedValue)>()
+            let Ok((namespace, key, value)) = message
+                .body()
+                .deserialize::<(String, String, zbus::OwnedVariant)>()
             else {
                 continue;
             };
@@ -160,38 +159,38 @@ mod tests {
     #[cfg(unix)]
     #[test]
     fn the_portal_values_are_read_as_the_desktops_say_them() {
-        use zbus::zvariant::Value;
+        use zbus::Variant;
         let appearance = "org.freedesktop.appearance";
         let gnome = "org.gnome.desktop.interface";
         assert_eq!(
-            says_less_motion(appearance, "reduced-motion", &Value::U32(1)),
+            says_less_motion(appearance, "reduced-motion", &Variant::U32(1)),
             Some(true)
         );
         assert_eq!(
-            says_less_motion(appearance, "reduced-motion", &Value::U32(0)),
+            says_less_motion(appearance, "reduced-motion", &Variant::U32(0)),
             Some(false)
         );
         assert_eq!(
-            says_less_motion(gnome, "enable-animations", &Value::Bool(false)),
+            says_less_motion(gnome, "enable-animations", &Variant::Bool(false)),
             Some(true)
         );
         assert_eq!(
-            says_less_motion(gnome, "enable-animations", &Value::Bool(true)),
+            says_less_motion(gnome, "enable-animations", &Variant::Bool(true)),
             Some(false)
         );
         // `Read` wraps the value twice.
-        let wrapped = Value::Value(Box::new(Value::Value(Box::new(Value::U32(1)))));
+        let wrapped = Variant::Variant(Box::new(Variant::Variant(Box::new(Variant::U32(1)))));
         assert_eq!(
             says_less_motion(appearance, "reduced-motion", &wrapped),
             Some(true)
         );
         // Other settings, and a key of the wrong type, say nothing.
         assert_eq!(
-            says_less_motion(appearance, "color-scheme", &Value::U32(1)),
+            says_less_motion(appearance, "color-scheme", &Variant::U32(1)),
             None
         );
         assert_eq!(
-            says_less_motion(appearance, "reduced-motion", &Value::Bool(true)),
+            says_less_motion(appearance, "reduced-motion", &Variant::Bool(true)),
             None
         );
     }

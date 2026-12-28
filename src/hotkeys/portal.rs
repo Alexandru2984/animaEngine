@@ -31,7 +31,7 @@ use crate::portal::{next_handle_token, portal_request, sanitize_sender, vardict_
 use futures_lite::StreamExt;
 use std::collections::HashMap;
 use std::sync::mpsc;
-use zbus::zvariant::{OwnedValue, Value};
+use zbus::{OwnedVariant, Variant};
 
 /// Actions exposed as portal shortcuts — same set as the XGrabKey
 /// backend (`super::GLOBAL_ACTIONS`); per-entity actions stay local.
@@ -193,7 +193,7 @@ pub fn spawn_bg(bindings: &KeyBindings) -> mpsc::Receiver<PortalMsg> {
     let spawned = std::thread::Builder::new()
         .name("anima-portal-shortcuts".into())
         .spawn(move || {
-            async_io::block_on(async move {
+            zbus::block_on(async move {
                 if let Err(e) = run_portal_session(rows, tx).await {
                     tracing::warn!("GlobalShortcuts portal session failed: {e}");
                 }
@@ -273,9 +273,9 @@ async fn portal_handshake(
         "CreateSession",
         SHORTCUTS_TIMEOUT,
         |token| {
-            let mut opts: HashMap<&str, Value<'_>> = HashMap::new();
-            opts.insert("handle_token", Value::from(token));
-            opts.insert("session_handle_token", Value::from(session_token.clone()));
+            let mut opts: HashMap<&str, Variant<'_>> = HashMap::new();
+            opts.insert("handle_token", Variant::from(token));
+            opts.insert("session_handle_token", Variant::from(session_token.clone()));
             (opts,)
         },
     )
@@ -293,21 +293,21 @@ async fn portal_handshake(
         "BindShortcuts",
         BIND_TIMEOUT,
         |token| {
-            let shortcuts: Vec<(String, HashMap<&str, Value<'_>>)> = rows
+            let shortcuts: Vec<(String, HashMap<&str, Variant<'_>>)> = rows
                 .iter()
                 .map(|(slug, desc, trigger)| {
-                    let mut m: HashMap<&str, Value<'_>> = HashMap::new();
-                    m.insert("description", Value::from(desc.clone()));
+                    let mut m: HashMap<&str, Variant<'_>> = HashMap::new();
+                    m.insert("description", Variant::from(desc.clone()));
                     if let Some(t) = trigger {
-                        m.insert("preferred_trigger", Value::from(t.clone()));
+                        m.insert("preferred_trigger", Variant::from(t.clone()));
                     }
                     (slug.clone(), m)
                 })
                 .collect();
-            let mut opts: HashMap<&str, Value<'_>> = HashMap::new();
-            opts.insert("handle_token", Value::from(token));
+            let mut opts: HashMap<&str, Variant<'_>> = HashMap::new();
+            opts.insert("handle_token", Variant::from(token));
             (
-                zbus::zvariant::ObjectPath::try_from(session_handle.clone())
+                zbus::ObjectPath::try_from(session_handle.clone())
                     .expect("portal returned a valid object path"),
                 shortcuts,
                 "", // parent_window: none — overlay isn't a normal toplevel
@@ -341,10 +341,10 @@ async fn pump_activations(
     while let Some(msg) = activated.next().await {
         // Body: (o session_handle, s shortcut_id, t timestamp, a{sv})
         let Ok((handle, shortcut_id, _ts, _opts)) = msg.body().deserialize::<(
-            zbus::zvariant::OwnedObjectPath,
+            zbus::OwnedObjectPath,
             String,
             u64,
-            HashMap<String, OwnedValue>,
+            HashMap<String, OwnedVariant>,
         )>() else {
             tracing::debug!("Portal Activated: undecodable body, skipped");
             continue;

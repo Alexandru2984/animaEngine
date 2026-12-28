@@ -281,10 +281,9 @@ impl WaylandActivationService {
 }
 
 /// Try to grab the single-instance lock. Synchronous wrapper around the
-/// async D-Bus dance — uses `async_io` since it's already in our deps
-/// (transitively through ksni).
+/// async D-Bus dance, on `zbus::block_on`.
 pub fn try_acquire() -> AcquireOutcome {
-    async_io::block_on(async {
+    zbus::block_on(async {
         let connection = match zbus::Connection::session().await {
             Ok(c) => c,
             Err(e) => {
@@ -301,7 +300,7 @@ pub fn try_acquire() -> AcquireOutcome {
         // start, in the journal.
         let _ = connection.object_server();
 
-        // `DoNotQueue` means: don't put us on a waiting list if the name
+        // `DO_NOT_QUEUE` means: don't put us on a waiting list if the name
         // is taken — fail fast instead so we can hand off and exit.
         use zbus::fdo::{RequestNameFlags, RequestNameReply};
         let name: WellKnownName = match SERVICE_NAME.try_into() {
@@ -316,7 +315,7 @@ pub fn try_acquire() -> AcquireOutcome {
         let mut last_error: Option<zbus::Error> = None;
         loop {
             let reply = connection
-                .request_name_with_flags(&name, RequestNameFlags::DoNotQueue.into())
+                .request_name_with_flags(&name, RequestNameFlags::DO_NOT_QUEUE)
                 .await;
             // Every arm but "taken" decides the outcome here.
             match reply {
@@ -328,7 +327,7 @@ pub fn try_acquire() -> AcquireOutcome {
                     return AcquireOutcome::Claimed(Some(connection));
                 }
                 Ok(RequestNameReply::Exists) | Ok(RequestNameReply::AlreadyOwner) => {}
-                // zbus 5 never returns `Ok(Exists)` for a `DoNotQueue`
+                // zbus (5 and 6) never returns `Ok(Exists)` for a `DO_NOT_QUEUE`
                 // request — it converts the taken-name reply into
                 // `Err(NameTaken)` before we see it. Pre-fix this fell
                 // into the generic Err arm below ("proceeding without
@@ -400,7 +399,7 @@ pub fn install_wayland_service(
     if let Err(e) = std::thread::Builder::new()
         .name("anima-instance-wayland".into())
         .spawn(move || {
-            async_io::block_on(async move {
+            zbus::block_on(async move {
                 let service = WaylandActivationService::new(tx);
                 let legacy = service.twin();
                 if let Err(e) = connection.object_server().at(OBJECT_PATH, service).await {
@@ -460,7 +459,7 @@ pub fn install_service(connection: zbus::Connection, proxy: EventLoopProxy<Anima
     if let Err(e) = std::thread::Builder::new()
         .name("anima-instance".into())
         .spawn(move || {
-            async_io::block_on(async move {
+            zbus::block_on(async move {
                 let service = ActivationService::new(proxy);
                 let legacy = service.twin();
                 if let Err(e) = connection.object_server().at(OBJECT_PATH, service).await {
@@ -498,7 +497,7 @@ async fn claim_legacy(connection: &zbus::Connection) -> bool {
         return false;
     };
     match connection
-        .request_name_with_flags(&name, RequestNameFlags::DoNotQueue.into())
+        .request_name_with_flags(&name, RequestNameFlags::DO_NOT_QUEUE)
         .await
     {
         Ok(RequestNameReply::PrimaryOwner) => {

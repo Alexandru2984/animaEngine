@@ -162,7 +162,7 @@ pub fn resolve(
 /// a D-Bus call, and there is no session bus off unix.
 #[cfg(unix)]
 pub fn portal_version() -> Option<u32> {
-    async_io::block_on(async {
+    zbus::block_on(async {
         let conn = zbus::Connection::session().await.ok()?;
         let proxy = zbus::Proxy::new(
             &conn,

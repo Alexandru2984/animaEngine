@@ -2,9 +2,10 @@
 //!
 //! `ksni` implements the freedesktop StatusNotifierItem D-Bus protocol so
 //! we don't need libappindicator (and the gtk/glib system deps it would
-//! pull in). The tray lives on its own thread driving an `async-io`
-//! executor; menu activations route back to whichever loop is running —
-//! winit's or the native Wayland one — through an [`EventSink`].
+//! pull in). The tray lives on its own thread inside `zbus::block_on`,
+//! which drives zbus's runtime; menu activations route back to whichever
+//! loop is running — winit's or the native Wayland one — through an
+//! [`EventSink`].
 //!
 //! The menu changes with snoozing and the focus timer, whose state is
 //! process-wide, and with the app's language (`tray_menu::entries`): the
@@ -93,7 +94,10 @@ impl ksni::Tray for AnimaTray {
     }
 
     /// Default activation (single click on KDE, double click on GNOME).
-    fn activate(&mut self, _x: i32, _y: i32) {
+    /// The host's XDG activation token is left unused: the event toggles
+    /// edit mode on the app's own overlay, and nothing in the app raises a
+    /// window through XDG activation.
+    fn activate(&mut self, _x: i32, _y: i32, _xdg_token: Option<String>) {
         if crate::event::CommandRate::allowed(&self.rate) {
             self.sink.send(crate::tray_menu::ACTIVATE);
         }
@@ -114,7 +118,7 @@ impl ksni::Tray for AnimaTray {
                         _ => String::new(),
                     },
                     enabled: event.is_some(),
-                    activate: Box::new(move |this: &mut Self| {
+                    activate: Box::new(move |this: &mut Self, _xdg_token: Option<String>| {
                         if let Some(event) = event {
                             if crate::event::CommandRate::allowed(&this.rate) {
                                 this.sink.send(event);
@@ -139,7 +143,7 @@ pub fn spawn(sink: EventSink) -> Option<thread::JoinHandle<()>> {
     let spawned = thread::Builder::new()
         .name("anima-tray".into())
         .spawn(move || {
-            async_io::block_on(async move {
+            zbus::block_on(async move {
                 let tray = AnimaTray {
                     sink,
                     rate: std::sync::Mutex::new(crate::event::CommandRate::new()),

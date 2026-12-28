@@ -50,7 +50,7 @@ mod unix {
     use std::collections::HashMap;
     use std::sync::mpsc::{sync_channel, SyncSender, TrySendError};
     use std::sync::{Mutex, OnceLock};
-    use zbus::zvariant::Value;
+    use zbus::Variant;
 
     /// Notifications waiting for the thread, at most.
     const QUEUE: usize = 16;
@@ -81,7 +81,7 @@ mod unix {
     }
 
     fn run(rx: std::sync::mpsc::Receiver<(String, String)>) {
-        let conn = match async_io::block_on(zbus::Connection::session()) {
+        let conn = match zbus::block_on(zbus::Connection::session()) {
             Ok(conn) => conn,
             Err(e) => {
                 tracing::warn!("Notifications: no session bus: {e}");
@@ -91,11 +91,11 @@ mod unix {
         let portal = crate::autostart::in_flatpak();
         let mut warned = false;
         for (n, (title, body)) in (1u64..).zip(rx) {
-            let sent = async_io::block_on(async {
+            let sent = zbus::block_on(async {
                 if portal {
-                    let mut note: HashMap<&str, Value<'_>> = HashMap::new();
-                    note.insert("title", Value::from(title.as_str()));
-                    note.insert("body", Value::from(body.as_str()));
+                    let mut note: HashMap<&str, Variant<'_>> = HashMap::new();
+                    note.insert("title", Variant::from(title.as_str()));
+                    note.insert("body", Variant::from(body.as_str()));
                     conn.call_method(
                         Some("org.freedesktop.portal.Desktop"),
                         "/org/freedesktop/portal/desktop",
@@ -112,8 +112,8 @@ mod unix {
                     // scene, carried `<a href=…>` or `<img src=…>` through
                     // as markup, and an `&` broke it.
                     let body = super::plain_as_markup(&body);
-                    let mut hints: HashMap<&str, Value<'_>> = HashMap::new();
-                    hints.insert("desktop-entry", Value::from(crate::constants::APP_ID));
+                    let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
+                    hints.insert("desktop-entry", Variant::from(crate::constants::APP_ID));
                     conn.call_method(
                         Some("org.freedesktop.Notifications"),
                         "/org/freedesktop/Notifications",

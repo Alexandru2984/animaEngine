@@ -220,7 +220,7 @@ impl IdleSource {
                     }
                 }
             }
-            if let Ok(conn) = async_io::block_on(zbus::Connection::session()) {
+            if let Ok(conn) = zbus::block_on(zbus::Connection::session()) {
                 let mut source = Self::Mutter(conn);
                 if source.idle_ms().is_some() {
                     return source;
@@ -266,7 +266,7 @@ impl IdleSource {
                 Some(u64::from(reply.ms_since_user_input))
             }
             #[cfg(unix)]
-            Self::Mutter(conn) => async_io::block_on(async {
+            Self::Mutter(conn) => zbus::block_on(async {
                 let reply = conn
                     .call_method(
                         Some("org.gnome.Mutter.IdleMonitor"),
@@ -447,7 +447,7 @@ impl Battery {
     fn open() -> Self {
         Self {
             #[cfg(unix)]
-            conn: async_io::block_on(zbus::Connection::system()).ok(),
+            conn: zbus::block_on(zbus::Connection::system()).ok(),
         }
     }
 
@@ -456,7 +456,7 @@ impl Battery {
         #[cfg(unix)]
         {
             let conn = self.conn.as_ref()?;
-            async_io::block_on(async {
+            zbus::block_on(async {
                 let reply = conn
                     .call_method(
                         Some("org.freedesktop.UPower"),
@@ -467,7 +467,7 @@ impl Battery {
                     )
                     .await
                     .ok()?;
-                let value: zbus::zvariant::OwnedValue = reply.body().deserialize().ok()?;
+                let value: zbus::OwnedVariant = reply.body().deserialize().ok()?;
                 bool::try_from(value).ok()
             })
         }

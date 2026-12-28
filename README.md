@@ -173,7 +173,7 @@ so far been tested under Wine only — see
 
 ### From source
 
-Rust 1.88 or newer, from [rustup](https://rustup.rs) — a distribution's
+Rust 1.89 or newer, from [rustup](https://rustup.rs) — a distribution's
 own `rustc` is often older (Ubuntu 24.04's is 1.75).
 
 The binary links two system libraries, xkbcommon and ALSA (for script

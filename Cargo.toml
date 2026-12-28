@@ -2,10 +2,11 @@
 name = "anima_engine"
 version = "1.7.1"
 edition = "2021"
-# Strictest declared requirement in Cargo.lock (image 0.25.10),
-# verified with `cargo +1.88 check --locked --all-targets`; CI gates
-# on it (msrv job). Bump deliberately, not by accident.
-rust-version = "1.88"
+# Strictest declared requirement in Cargo.lock (zbus 6.9 and ksni 0.4,
+# which RUSTSEC-2026-0724's fix needs), verified with
+# `cargo +1.89 check --locked --all-targets`; CI gates on it (msrv job).
+# Bump deliberately, not by accident.
+rust-version = "1.89"
 description = "Linux-first animated desktop overlay engine — render multiple animated characters over your desktop"
 license = "MIT"
 resolver = "2"
@@ -190,8 +191,8 @@ rodio = { version = "0.22.2", optional = true, default-features = false, feature
 [target.'cfg(unix)'.dependencies]
 # `xkb`: a held global shortcut fires once (`hotkeys::x11_grab`).
 x11rb = { version = "0.13", features = ["shape", "screensaver", "xkb"] }
-ksni = { version = "0.3", default-features = false, features = ["async-io"] }
-zbus = { version = "5", default-features = false, features = ["async-io"] }
+ksni = { version = "0.4", default-features = false, features = ["zruntime"] }
+zbus = "6.9"
 wayland-client = "0.31"
 # text-input-v3, for input methods on the native Wayland path. Already
 # in the tree through winit and sctk, with the `unstable` set enabled.

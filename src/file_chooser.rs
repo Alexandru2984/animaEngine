@@ -99,7 +99,7 @@ impl FileChooser {
 #[cfg(unix)]
 fn run(title: &str, filter_name: &str, ask: &Ask) -> Chosen {
     use crate::portal::PortalError;
-    match async_io::block_on(choose(title, filter_name, ask)) {
+    match zbus::block_on(choose(title, filter_name, ask)) {
         Ok(paths) => Chosen::Files(paths),
         Err(PortalError::Cancelled) => Chosen::Cancelled,
         Err(PortalError::Failed(reason)) => Chosen::Unavailable(reason),
@@ -119,7 +119,7 @@ async fn choose(
 ) -> Result<Vec<PathBuf>, crate::portal::PortalError> {
     use crate::portal::{desktop_portal, portal_request};
     use std::collections::HashMap;
-    use zbus::zvariant::Value;
+    use zbus::Variant;
 
     let (conn, sender, proxy) = desktop_portal("org.freedesktop.portal.FileChooser").await?;
 
@@ -129,19 +129,19 @@ async fn choose(
     };
     // No timeout: the dialog waits on a person.
     let results = portal_request(&conn, &sender, &proxy, method, None, |token| {
-        let mut options: HashMap<&str, Value<'_>> = HashMap::new();
-        options.insert("handle_token", Value::from(token));
+        let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
+        options.insert("handle_token", Variant::from(token));
         match ask {
             Ask::Open {
                 extensions,
                 multiple,
             } => {
                 let filters = vec![(filter_name.to_string(), filter_patterns(extensions))];
-                options.insert("multiple", Value::from(*multiple));
-                options.insert("filters", Value::from(filters));
+                options.insert("multiple", Variant::from(*multiple));
+                options.insert("filters", Variant::from(filters));
             }
             Ask::Save { name } => {
-                options.insert("current_name", Value::from(name.clone()));
+                options.insert("current_name", Variant::from(name.clone()));
             }
         }
         // No parent window: a layer surface has no handle the portal
@@ -151,10 +151,10 @@ async fn choose(
     .await?;
 
     let uris: Vec<String> = match results.get("uris").map(|v| &**v) {
-        Some(Value::Array(array)) => array
+        Some(Variant::Array(array)) => array
             .iter()
             .filter_map(|v| match v {
-                Value::Str(s) => Some(s.to_string()),
+                Variant::Str(s) => Some(s.to_string()),
                 _ => None,
             })
             .collect(),

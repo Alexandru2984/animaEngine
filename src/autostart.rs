@@ -135,7 +135,7 @@ fn ask_portal(on: bool) {
     let spawned = std::thread::Builder::new()
         .name("anima-autostart".into())
         .spawn(move || {
-            let answer = async_io::block_on(request_background(on));
+            let answer = zbus::block_on(request_background(on));
             let granted = match answer {
                 Ok(granted) => {
                     tracing::info!(
@@ -167,23 +167,23 @@ fn ask_portal(on: bool) {
 async fn request_background(on: bool) -> std::result::Result<bool, crate::portal::PortalError> {
     use crate::portal::{desktop_portal, portal_request};
     use std::collections::HashMap;
-    use zbus::zvariant::Value;
+    use zbus::Variant;
 
     let (conn, sender, proxy) = desktop_portal("org.freedesktop.portal.Background").await?;
     let reason = crate::i18n::t("appearance-autostart-reason");
     // No timeout: the desktop may ask the user.
     let results = portal_request(&conn, &sender, &proxy, "RequestBackground", None, |token| {
-        let mut options: HashMap<&str, Value<'_>> = HashMap::new();
-        options.insert("handle_token", Value::from(token));
-        options.insert("reason", Value::from(reason));
-        options.insert("autostart", Value::from(on));
+        let mut options: HashMap<&str, Variant<'_>> = HashMap::new();
+        options.insert("handle_token", Variant::from(token));
+        options.insert("reason", Variant::from(reason));
+        options.insert("autostart", Variant::from(on));
         // No parent window: the overlay has none the portal understands.
         ("", options)
     })
     .await?;
     Ok(matches!(
         results.get("autostart").map(|v| &**v),
-        Some(Value::Bool(true))
+        Some(Variant::Bool(true))
     ))
 }
 

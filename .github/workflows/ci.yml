@@ -275,7 +275,7 @@ jobs:
       - run: cargo bench --no-run --locked
 
   msrv:
-    name: MSRV (1.88)
+    name: MSRV (1.89)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -284,9 +284,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@6c977a6ca4077a0ceb28ffbe03f59d46e9ac8772 # master
         with:
           # Keep in sync with `rust-version` in Cargo.toml. Derived
-          # from the strictest requirement in Cargo.lock (image 0.25.10)
-          # and verified with a full `cargo check --all-targets`.
-          toolchain: '1.88'
+          # from the strictest requirement in Cargo.lock (zbus 6.9 and
+          # ksni 0.4) and verified with a full `cargo check --all-targets`.
+          toolchain: '1.89'
       - name: Install system deps
         run: |
           sudo apt-get update
@@ -479,28 +479,24 @@ jobs:
       #   RUSTSEC-2026-0370 / -0371 / -0372 — `zvariant`, `zbus_names`,
       #   `zvariant_derive` unmaintained as standalone crates: zbus 6.0
       #   took them in as its `wire` and `names` modules and its derives.
-      #   Reachable — zvariant (de)serializes every D-Bus message we send
-      #   and get (portal, notifications, tray, single instance; we reach
-      #   it as `zbus::zvariant`) — but unmaintained is not vulnerable: no
-      #   defect is known in either version, the code lives on maintained
-      #   in zbus 6, and the bus is the user's own session. Two copies, and
-      #   neither is ours alone to move: 5.x via zbus 5, shared with ksni
-      #   0.3 (the tray), and 4.x via accesskit_unix 0.13 (egui 0.31's
-      #   screen-reader bridge). Moving our own zbus to 6 alone would add
-      #   a third zbus and remove neither. Drop these when ksni and the
-      #   egui/accesskit stack are on zbus 6 — and move with them.
+      #   Our own D-Bus code and the tray (ksni 0.4) are on zbus 6.9, so
+      #   the one copy left is 4.x, via accesskit_unix 0.13 — egui 0.31's
+      #   screen-reader bridge, which (de)serializes every AT-SPI message
+      #   with it. Unmaintained is not vulnerable: no defect is known in
+      #   that version. Not ours to move: no accesskit_unix is on zbus 6
+      #   yet, even the newest (0.24) is on zbus 5 (AccessKit issue #881).
+      #   Drop these when accesskit is on zbus 6 and egui with it.
       #   RUSTSEC-2026-0724 — zbus stops reading from its connection when
       #   a message has a header field (before 6.0, also a flag) it does
-      #   not know, so one message can cut the app off from D-Bus. Fixed
-      #   only in zbus 6.9; the same two copies as above (5.x ours and
-      #   ksni's, 4.x accesskit_unix's) cannot get there without ksni 0.4
-      #   and an egui upgrade. Reachable, but the bus is the user's own
-      #   session (and the a11y bus): the peer that can send it runs as
-      #   the user, and could kill the app outright. The worst it does is
-      #   availability — tray, portal shortcuts, notifications, the
-      #   second-launch handshake or the screen-reader bridge stop until
-      #   the app restarts; nothing is read or written. Windows builds
-      #   have no zbus. Drop this with the three above, on zbus >= 6.9.
+      #   not know, so one message can cut a program off from D-Bus. Fixed
+      #   in zbus 6.9, which our own connections (portal, notifications,
+      #   single instance, the tray) now use. The copy left is the same
+      #   zbus 4.x of accesskit_unix, on the accessibility bus. Reachable,
+      #   but that bus is the user's own: the peer that can send it runs
+      #   as the user, and could kill the app outright. The worst it does
+      #   is availability — the screen-reader bridge stops until the app
+      #   restarts; nothing is read or written. Windows builds have no
+      #   zbus. Drop this with the three above.
       - name: cargo audit
         shell: bash
         env:

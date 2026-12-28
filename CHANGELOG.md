@@ -6,6 +6,23 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Building from source needs Rust 1.89 or newer (was 1.88): zbus 6.9
+  and ksni 0.4, below, ask for it.
+
+### Security
+
+- The app's own D-Bus is on zbus 6.9, where RUSTSEC-2026-0724 is fixed:
+  the tray (through ksni 0.4), the second-launch handshake, the portals
+  (shortcuts, file dialogs, start at login, reduced motion),
+  notifications and the away and battery watch. A program running as the
+  user can no longer cut them off by sending a message with a header
+  field zbus does not know. The screen-reader bridge is the one part
+  still on an affected zbus: egui's AccessKit adapter has no release on
+  zbus 6 yet (AccessKit issue #881), so the advisory stays accepted for
+  that copy alone, as `.github/workflows/ci.yml` explains.
+
 ## [1.7.1] — 2026-12-28
 
 A fix for Windows, where 1.7.0 did not start at all. Linux is the same
